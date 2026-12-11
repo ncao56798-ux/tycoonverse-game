@@ -231,6 +231,27 @@ app.post('/api/admin/transfer',auth,owner,async(req,res)=>{const username=String
 app.post('/api/admin/owner-baucua-balance',auth,owner,async(req,res)=>{try{await pool.query('INSERT INTO baucua_wallets(player_id,balance) VALUES($1,90000000000) ON CONFLICT(player_id) DO UPDATE SET balance=90000000000,updated_at=NOW()',[req.user.id]);const q=await pool.query('SELECT balance::text AS balance FROM baucua_wallets WHERE player_id=$1',[req.user.id]);res.json({balance:q.rows[0].balance});}catch(e){console.error(e);res.status(500).json({error:'Không thể đặt xu Bầu Cua Owner'});}});
 app.post('/api/admin/owner-max-balance',auth,owner,async(req,res)=>{try{const max='9223372036854775807';const q=await pool.query('UPDATE players SET balance=$1::bigint WHERE id=$2 AND role=\'owner\' RETURNING id,username,email,role,balance::text AS balance,bank_balance::text AS bank_balance,diamonds,locked',[max,req.user.id]);if(!q.rowCount)return res.status(404).json({error:'Không tìm thấy tài khoản Owner'});res.json({user:q.rows[0]});}catch(e){console.error(e);res.status(500).json({error:'Không thể cập nhật số dư Owner'});}});
 app.get('/api/admin/bots',auth,owner,async(req,res)=>{try{const [cfg,stats,ownerWallet]=await Promise.all([pool.query('SELECT enabled,bot_count,updated_at FROM bot_settings WHERE id=1'),pool.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE ba.work_started_at IS NOT NULL)::int AS working,COALESCE(SUM(ba.lifetime_loss_vnd),0)::text AS total_owner_credits,COALESCE(SUM(ba.total_rounds),0)::text AS total_rounds FROM bot_accounts ba JOIN players p ON p.id=ba.player_id WHERE p.is_bot=TRUE"),pool.query("SELECT balance::text AS balance FROM players WHERE role='owner' ORDER BY id LIMIT 1")]);res.json({settings:cfg.rows[0],stats:stats.rows[0],ownerBalance:ownerWallet.rows[0]?.balance||'0'});}catch(e){console.error('BOT_ADMIN_STATE_ERROR',e);res.status(500).json({error:'Không tải được hệ thống tài khoản tự động'});}});
+app.get('/api/admin/bot-camera',auth,owner,async(req,res)=>{try{
+ const [bots,events]=await Promise.all([
+  pool.query(`SELECT p.id,COALESCE(p.display_name,p.username) AS display_name,
+   COALESCE(cw.balance,0)::text AS casino_balance,COALESCE(bw.balance,0)::text AS baucua_balance,
+   COALESCE(pw.balance,0)::text AS poker_balance,COALESCE(rw.balance,0)::text AS rooster_balance,
+   p.balance::text AS vnd,ba.last_action,ba.last_activity,ba.work_started_at,
+   a.action AS recent_action,a.game AS recent_game,a.bet::text AS recent_bet,a.payout::text AS recent_payout,
+   a.owner_credit_vnd::text AS owner_credit,a.detail,a.created_at AS event_at
+   FROM bot_accounts ba JOIN players p ON p.id=ba.player_id
+   LEFT JOIN casino_wallets cw ON cw.player_id=p.id LEFT JOIN baucua_wallets bw ON bw.player_id=p.id
+   LEFT JOIN poker_wallets pw ON pw.player_id=p.id LEFT JOIN rooster_wallets rw ON rw.player_id=p.id
+   LEFT JOIN LATERAL (SELECT action,game,bet,payout,owner_credit_vnd,detail,created_at FROM bot_activity
+    WHERE player_id=p.id ORDER BY id DESC LIMIT 1) a ON TRUE
+   WHERE p.is_bot=TRUE ORDER BY a.created_at DESC NULLS LAST,p.id LIMIT 20`),
+  pool.query(`SELECT COALESCE(p.display_name,p.username) AS display_name,a.action,a.game,a.bet::text AS bet,
+   a.payout::text AS payout,a.owner_credit_vnd::text AS owner_credit,a.detail,a.created_at
+   FROM bot_activity a JOIN players p ON p.id=a.player_id WHERE p.is_bot=TRUE
+   ORDER BY a.id DESC LIMIT 60`)
+ ]);
+ res.json({bots:bots.rows,events:events.rows,updatedAt:new Date().toISOString()});
+ }catch(e){console.error('BOT_CAMERA_ERROR',e);res.status(500).json({error:'Không tải được camera giám sát BOT'});}});
 app.post('/api/admin/bots',auth,owner,async(req,res)=>{const enabled=req.body?.enabled;if(typeof enabled!=='boolean')return res.status(400).json({error:'Trạng thái bật/tắt không hợp lệ'});try{const q=await pool.query('UPDATE bot_settings SET enabled=$1,updated_at=NOW(),updated_by=$2 WHERE id=1 RETURNING enabled,bot_count,updated_at',[enabled,req.user.id]);res.json({ok:true,settings:q.rows[0]});}catch(e){console.error('BOT_ADMIN_UPDATE_ERROR',e);res.status(500).json({error:'Không cập nhật được hệ thống BOT'});}});
 app.post('/api/admin/notice',auth,owner,async(req,res)=>{const message=String(req.body?.message||'').trim().slice(0,240);if(!message)return res.status(400).json({error:'Nội dung thông báo trống'});await pool.query('INSERT INTO notices(message) VALUES($1)',[message]);io.emit('notice:new',{message});res.json({ok:true});});
 
