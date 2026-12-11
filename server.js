@@ -36,7 +36,7 @@ async function init(){
   RETURN NEW;
  END; $vip$ LANGUAGE plpgsql`);
  await pool.query(`DROP TRIGGER IF EXISTS trg_tv_vip_eligible_spend ON players`);
- await pool.query(`CREATE TRIGGER trg_tv_vip_eligible_spend AFTER UPDATE OF balance ON players FOR EACH ROW EXECUTE FUNCTION tv_apply_vip_eligible_spend()`);
+ // VIP progression is recorded explicitly from game wager routes; wallet spending does not count.
 
  await pool.query(`CREATE TABLE IF NOT EXISTS vip_transactions(id BIGSERIAL PRIMARY KEY,player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,level INT NOT NULL,amount BIGINT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
  await pool.query(`CREATE TABLE IF NOT EXISTS vip_daily_rewards(player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,reward_date DATE NOT NULL,vip_level INT NOT NULL CHECK(vip_level BETWEEN 0 AND 20),reward BIGINT NOT NULL CHECK(reward>0),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),PRIMARY KEY(player_id,reward_date))`);
