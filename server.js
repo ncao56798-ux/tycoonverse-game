@@ -8,7 +8,7 @@ const path=require('path');
 const crypto=require('crypto');
 const app=express(), server=http.createServer(app), io=new Server(server);
 const PORT=process.env.PORT||10000;
-const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?{rejectUnauthorized:false}:false});
+const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?{rejectUnauthorized:false}:false,max:15,connectionTimeoutMillis:10000,idleTimeoutMillis:30000});
 const JWT_SECRET=process.env.JWT_SECRET||'dev-only-change-this-secret';
 app.use(express.json({limit:'1mb'}));
 app.use(express.static(path.join(__dirname,'public')));
@@ -44,17 +44,20 @@ app.post('/api/register',async(req,res)=>{
  let client;
  try{
   let {username,email,password}=req.body||{};
-  username=String(username||'').trim();
+  username=String(username||'').trim().toLowerCase();
   email=String(email||'').trim().toLowerCase();
   if(!/^[a-zA-Z0-9_]{3,24}$/.test(username))return res.status(400).json({error:'Tên tài khoản phải từ 3-24 ký tự, chỉ gồm chữ không dấu, số và dấu _'});
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>160)return res.status(400).json({error:'Email không hợp lệ. Ví dụ: ten@gmail.com'});
   if(typeof password!=='string'||password.length<8||password.length>72)return res.status(400).json({error:'Mật khẩu phải từ 8 đến 72 ký tự'});
-  await pool.query('SELECT 1');
   client=await pool.connect();
   await client.query('BEGIN');
+  // Serialize signups briefly so simultaneous first registrations cannot create multiple owners.
+  await client.query('SELECT pg_advisory_xact_lock($1)',[726381904]);
+  const duplicate=await client.query('SELECT 1 FROM players WHERE LOWER(username)=LOWER($1) OR LOWER(email)=LOWER($2) LIMIT 1',[username,email]);
+  if(duplicate.rowCount){const err=new Error('Tên tài khoản hoặc email đã được sử dụng. Hãy chọn thông tin khác.');err.code='23505';throw err;}
   const count=await client.query('SELECT COUNT(*)::int AS n FROM players');
   const role=count.rows[0].n===0?'owner':'player';
-  const hash=await bcrypt.hash(password,12);
+  const hash=await bcrypt.hash(password,10);
   const q=await client.query('INSERT INTO players(username,email,password_hash,role) VALUES($1,$2,$3,$4) RETURNING id,username,email,role,balance::text AS balance,bank_balance::text AS bank_balance,diamonds,locked',[username,email,hash,role]);
   await client.query('INSERT INTO baucua_wallets(player_id) VALUES($1) ON CONFLICT(player_id) DO NOTHING',[q.rows[0].id]);
   await client.query('COMMIT');
