@@ -239,7 +239,7 @@ async function runBotCycle(){
   const cfg=await c.query('SELECT enabled,bot_count FROM bot_settings WHERE id=1');if(!cfg.rows[0]?.enabled)return;
   const ownerQ=await c.query("SELECT id FROM players WHERE role='owner' ORDER BY id LIMIT 1");if(!ownerQ.rowCount)return;
   const bots=await c.query("SELECT p.id,p.balance::text AS vnd,ba.next_action_at,ba.work_started_at,ba.work_reward,ba.work_available_at,COALESCE(w.balance,0)::text AS casino_balance FROM bot_accounts ba JOIN players p ON p.id=ba.player_id LEFT JOIN casino_wallets w ON w.player_id=p.id WHERE p.is_bot=TRUE ORDER BY ba.next_action_at LIMIT $1",[Math.min(5,Number(cfg.rows[0].bot_count)||20)]);
-  for(const b of bots){
+  for(const b of bots.rows){
    await c.query('BEGIN');
    const row=await c.query("SELECT p.balance::text AS vnd,ba.work_started_at,ba.work_reward,ba.work_available_at,w.balance::text AS casino_balance FROM players p JOIN bot_accounts ba ON ba.player_id=p.id LEFT JOIN casino_wallets w ON w.player_id=p.id WHERE p.id=$1 FOR UPDATE OF p,ba",[b.id]);
    if(!row.rowCount){await c.query('ROLLBACK');continue;}
