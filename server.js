@@ -28,7 +28,34 @@ function tokenFor(p){return jwt.sign({id:p.id,username:p.username,role:p.role},J
 async function auth(req,res,next){try{const h=req.headers.authorization||'';const t=h.startsWith('Bearer ')?h.slice(7):'';const d=jwt.verify(t,JWT_SECRET);const q=await pool.query('SELECT id,username,email,role,balance,bank_balance,diamonds,locked FROM players WHERE id=$1',[d.id]);if(!q.rowCount||q.rows[0].locked)return res.status(401).json({error:'Tài khoản không tồn tại hoặc đã bị khóa'});req.user=q.rows[0];next();}catch(e){res.status(401).json({error:'Vui lòng đăng nhập lại'});}}
 const owner=(req,res,next)=>req.user.role==='owner'?next():res.status(403).json({error:'Chỉ Owner mới có quyền này'});
 app.get('/health',(_,res)=>res.json({ok:true,service:'Tycoonverse',time:new Date().toISOString()}));
-app.post('/api/register',async(req,res)=>{try{let {username,email,password}=req.body||{};username=String(username||'').trim();email=String(email||'').trim().toLowerCase();if(!/^[a-zA-Z0-9_]{3,24}$/.test(username))return res.status(400).json({error:'Tên tài khoản 3-24 ký tự, chỉ gồm chữ, số và _'});if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return res.status(400).json({error:'Email không hợp lệ'});if(typeof password!=='string'||password.length<8)return res.status(400).json({error:'Mật khẩu cần ít nhất 8 ký tự'});const client=await pool.connect();try{await client.query('BEGIN');const count=await client.query('SELECT COUNT(*)::int AS n FROM players');const role=count.rows[0].n===0?'owner':'player';const hash=await bcrypt.hash(password,12);const q=await client.query('INSERT INTO players(username,email,password_hash,role) VALUES($1,$2,$3,$4) RETURNING id,username,email,role,balance,bank_balance,diamonds,locked',[username,email,hash,role]);await client.query('COMMIT');const p=q.rows[0];res.json({token:tokenFor(p),user:p,firstOwner:role==='owner'});}catch(e){await client.query('ROLLBACK');if(e.code==='23505')return res.status(409).json({error:'Tên tài khoản hoặc email đã được sử dụng'});throw e;}finally{client.release();}}catch(e){console.error(e);res.status(500).json({error:'Không thể tạo tài khoản'});}});
+app.post('/api/register',async(req,res)=>{
+ let client;
+ try{
+  let {username,email,password}=req.body||{};
+  username=String(username||'').trim();
+  email=String(email||'').trim().toLowerCase();
+  if(!/^[a-zA-Z0-9_]{3,24}$/.test(username))return res.status(400).json({error:'Tên tài khoản phải từ 3-24 ký tự, chỉ gồm chữ không dấu, số và dấu _'});
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return res.status(400).json({error:'Email không hợp lệ'});
+  if(typeof password!=='string'||password.length<8||password.length>72)return res.status(400).json({error:'Mật khẩu phải từ 8 đến 72 ký tự'});
+  await pool.query('SELECT 1');
+  client=await pool.connect();
+  await client.query('BEGIN');
+  const count=await client.query('SELECT COUNT(*)::int AS n FROM players');
+  const role=count.rows[0].n===0?'owner':'player';
+  const hash=await bcrypt.hash(password,12);
+  const q=await client.query('INSERT INTO players(username,email,password_hash,role) VALUES($1,$2,$3,$4) RETURNING id,username,email,role,balance::text AS balance,bank_balance::text AS bank_balance,diamonds,locked',[username,email,hash,role]);
+  await client.query('COMMIT');
+  const p=q.rows[0];
+  return res.status(201).json({token:tokenFor(p),user:p,firstOwner:role==='owner'});
+ }catch(e){
+  if(client){try{await client.query('ROLLBACK')}catch(_){}}
+  console.error('REGISTER_ERROR',e.code||'NO_CODE',e.message);
+  if(e.code==='23505')return res.status(409).json({error:'Tên tài khoản hoặc email đã được sử dụng. Hãy chọn thông tin khác.'});
+  if(e.code==='42P01')return res.status(503).json({error:'Cơ sở dữ liệu chưa được khởi tạo. Vui lòng thử lại sau ít phút.'});
+  if(e.code==='ECONNREFUSED'||e.code==='ETIMEDOUT'||e.code==='ENOTFOUND'||e.code==='28P01'||e.code==='3D000')return res.status(503).json({error:'Máy chủ chưa kết nối được cơ sở dữ liệu. Owner cần kiểm tra DATABASE_URL trên Render.'});
+  return res.status(500).json({error:'Tạo tài khoản thất bại do lỗi máy chủ. Mã lỗi: '+(e.code||'UNKNOWN')});
+ }finally{if(client)client.release();}
+});
 app.post('/api/login',async(req,res)=>{try{const {identity,password}=req.body||{};const q=await pool.query('SELECT * FROM players WHERE LOWER(email)=LOWER($1) OR LOWER(username)=LOWER($1)',[String(identity||'')]);if(!q.rowCount||!(await bcrypt.compare(String(password||''),q.rows[0].password_hash)))return res.status(401).json({error:'Sai tài khoản hoặc mật khẩu'});const p=q.rows[0];if(p.locked)return res.status(403).json({error:'Tài khoản đã bị khóa. Liên hệ Owner.'});res.json({token:tokenFor(p),user:{id:p.id,username:p.username,email:p.email,role:p.role,balance:p.balance,bank_balance:p.bank_balance,diamonds:p.diamonds,locked:p.locked}});}catch(e){console.error(e);res.status(500).json({error:'Lỗi đăng nhập'});}});
 app.get('/api/me',auth,async(req,res)=>res.json({user:req.user}));
 app.get('/api/state',auth,async(req,res)=>{try{const [props,players,notices]=await Promise.all([pool.query('SELECT p.id,p.plot,p.kind,p.level,u.username FROM properties p JOIN players u ON u.id=p.owner_id ORDER BY p.plot'),pool.query('SELECT username,role FROM players WHERE locked=false ORDER BY username LIMIT 40'),pool.query('SELECT message,created_at FROM notices ORDER BY id DESC LIMIT 8')]);res.json({properties:props.rows,online:players.rows,notices:notices.rows});}catch(e){res.status(500).json({error:'Không tải được thành phố'});}});
