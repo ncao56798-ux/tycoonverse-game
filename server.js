@@ -79,14 +79,21 @@ async function init(){
  await pool.query(`CREATE TABLE IF NOT EXISTS rooster_rounds(id BIGSERIAL PRIMARY KEY,player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,bet BIGINT NOT NULL CHECK(bet>0),chosen_side VARCHAR(8) NOT NULL CHECK(chosen_side IN ('red','blue')),winner_side VARCHAR(8) NOT NULL CHECK(winner_side IN ('red','blue')),red_score INT NOT NULL,blue_score INT NOT NULL,result VARCHAR(8) NOT NULL CHECK(result IN ('win','lose')),payout BIGINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
  await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS is_bot BOOLEAN NOT NULL DEFAULT FALSE");
  await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS display_name VARCHAR(60)");
- await pool.query("CREATE TABLE IF NOT EXISTS bot_settings(id INT PRIMARY KEY DEFAULT 1 CHECK(id=1),enabled BOOLEAN NOT NULL DEFAULT TRUE,bot_count INT NOT NULL DEFAULT 20 CHECK(bot_count BETWEEN 1 AND 20),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_by BIGINT REFERENCES players(id))");
- await pool.query("INSERT INTO bot_settings(id,enabled,bot_count) VALUES(1,TRUE,20) ON CONFLICT(id) DO NOTHING");
+ await pool.query("CREATE TABLE IF NOT EXISTS bot_settings(id INT PRIMARY KEY DEFAULT 1 CHECK(id=1),enabled BOOLEAN NOT NULL DEFAULT TRUE,bot_count INT NOT NULL DEFAULT 100,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_by BIGINT REFERENCES players(id))");
+ await pool.query("ALTER TABLE bot_settings ALTER COLUMN bot_count SET DEFAULT 100");
+ await pool.query("ALTER TABLE bot_settings DROP CONSTRAINT IF EXISTS bot_settings_bot_count_check");
+ await pool.query("ALTER TABLE bot_settings ADD CONSTRAINT bot_settings_bot_count_check CHECK(bot_count BETWEEN 1 AND 100)");
+ await pool.query("INSERT INTO bot_settings(id,enabled,bot_count) VALUES(1,TRUE,100) ON CONFLICT(id) DO UPDATE SET bot_count=LEAST(100,GREATEST(1,bot_settings.bot_count))");
+
  await pool.query("CREATE TABLE IF NOT EXISTS bot_accounts(player_id BIGINT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,next_action_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),work_started_at TIMESTAMPTZ,work_reward BIGINT,work_available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),lifetime_loss_vnd BIGINT NOT NULL DEFAULT 0,total_rounds BIGINT NOT NULL DEFAULT 0,last_activity TIMESTAMPTZ,last_action VARCHAR(32))");
  await pool.query("CREATE TABLE IF NOT EXISTS bot_activity(id BIGSERIAL PRIMARY KEY,player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,action VARCHAR(32) NOT NULL,game VARCHAR(20),bet BIGINT,payout BIGINT,owner_credit_vnd BIGINT NOT NULL DEFAULT 0,detail JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
- const botNames=['Nguyễn Minh Khang','Trần Gia Bảo','Lê Hoàng Nam','Phạm Tuấn Kiệt','Võ Đức Anh','Đặng Quốc Huy','Bùi Thanh Tùng','Nguyễn Ngọc Mai','Trần Khánh Linh','Phạm Gia Hân','Lê Quang Huy','Hoàng Nhật Minh','Đỗ Bảo Ngọc','Vũ Thành Đạt','Ngô Phương Anh','Dương Tuấn Anh','Đặng Minh Châu','Phan Quốc Bảo','Mai Hoàng Long','Cao Thùy Dương'];
- for(let i=0;i<botNames.length;i++){
-  const n=String(i+1).padStart(3,'0'),u='kingbot'+n,e='bot'+n+'@bots.tycoonverse.local';
-  const p=await pool.query("INSERT INTO players(username,email,password_hash,role,balance,is_bot,display_name) VALUES($1,$2,'!AUTOMATED_ACCOUNT!','player',5000000,TRUE,$3) ON CONFLICT(username) DO NOTHING RETURNING id",[u,e,botNames[i]]);
+ const botFirst=['Nguyễn','Trần','Lê','Phạm','Võ','Đặng','Bùi','Hoàng','Đỗ','Vũ','Ngô','Dương','Phan','Mai','Cao','Đinh','Hồ','Lý','Tạ','Chu'];
+ const botMiddle=['Minh','Gia','Hoàng','Tuấn','Đức','Quốc','Thanh','Ngọc','Khánh','Phương','Bảo','Nhật','Anh','Thành','Hải','Thùy','Quang','Trọng','Kim','Xuân'];
+ const botLast=['Khang','Bảo','Nam','Kiệt','Anh','Huy','Tùng','Mai','Linh','Hân','Đạt','Ngọc','Long','Châu','Dương','Phúc','Thảo','Vy','Quân','Trang'];
+ for(let i=1;i<=100;i++){
+  const n=String(i).padStart(3,'0'),u='kingbot'+n,e='bot'+n+'@bots.tycoonverse.local';
+  const displayName=[botFirst[(i-1)%botFirst.length],botMiddle[(i*7)%botMiddle.length],botLast[(i*11)%botLast.length]].join(' ');
+  const p=await pool.query("INSERT INTO players(username,email,password_hash,role,balance,is_bot,display_name) VALUES($1,$2,'!AUTOMATED_ACCOUNT!','player',1000000000,TRUE,$3) ON CONFLICT(username) DO NOTHING RETURNING id",[u,e,displayName]);
   const bot=p.rows[0]||((await pool.query('SELECT id FROM players WHERE username=$1 AND is_bot=TRUE',[u])).rows[0]);
   if(!bot)continue;
   await pool.query("INSERT INTO casino_wallets(player_id,balance) VALUES($1,100000) ON CONFLICT(player_id) DO NOTHING",[bot.id]);
@@ -95,6 +102,8 @@ async function init(){
   await pool.query("INSERT INTO rooster_wallets(player_id,balance) VALUES($1,100000) ON CONFLICT(player_id) DO NOTHING",[bot.id]);
   await pool.query("INSERT INTO bot_accounts(player_id) VALUES($1) ON CONFLICT(player_id) DO NOTHING",[bot.id]);
  }
+ const botGrant=await pool.query("INSERT INTO app_migrations(key) VALUES('bot_initial_vnd_1b_v1') ON CONFLICT(key) DO NOTHING RETURNING key");
+ if(botGrant.rowCount)await pool.query("UPDATE players SET balance=1000000000 WHERE is_bot=TRUE");
 }
 function tokenFor(p){return jwt.sign({id:p.id,username:p.username,role:p.role},JWT_SECRET,{expiresIn:'7d'});}
 async function auth(req,res,next){try{const h=req.headers.authorization||'';const t=h.startsWith('Bearer ')?h.slice(7):'';const d=jwt.verify(t,JWT_SECRET);const q=await pool.query('SELECT id,username,email,role,balance,bank_balance,diamonds,locked FROM players WHERE id=$1',[d.id]);if(!q.rowCount||q.rows[0].locked)return res.status(401).json({error:'Tài khoản không tồn tại hoặc đã bị khóa'});req.user=q.rows[0];next();}catch(e){res.status(401).json({error:'Vui lòng đăng nhập lại'});}}
@@ -266,7 +275,7 @@ app.get('/api/admin/bot-camera',auth,owner,async(req,res)=>{try{
    LEFT JOIN poker_wallets pw ON pw.player_id=p.id LEFT JOIN rooster_wallets rw ON rw.player_id=p.id
    LEFT JOIN LATERAL (SELECT action,game,bet,payout,owner_credit_vnd,detail,created_at FROM bot_activity
     WHERE player_id=p.id ORDER BY id DESC LIMIT 1) a ON TRUE
-   WHERE p.is_bot=TRUE ORDER BY a.created_at DESC NULLS LAST,p.id LIMIT 20`),
+   WHERE p.is_bot=TRUE ORDER BY a.created_at DESC NULLS LAST,p.id LIMIT 100`),
   pool.query(`SELECT COALESCE(p.display_name,p.username) AS display_name,a.action,a.game,a.bet::text AS bet,
    a.payout::text AS payout,a.owner_credit_vnd::text AS owner_credit,a.detail,a.created_at
    FROM bot_activity a JOIN players p ON p.id=a.player_id WHERE p.is_bot=TRUE
@@ -274,7 +283,7 @@ app.get('/api/admin/bot-camera',auth,owner,async(req,res)=>{try{
  ]);
  res.json({bots:bots.rows,events:events.rows,updatedAt:new Date().toISOString()});
  }catch(e){console.error('BOT_CAMERA_ERROR',e);res.status(500).json({error:'Không tải được camera giám sát BOT'});}});
-app.post('/api/admin/bots',auth,owner,async(req,res)=>{const enabled=req.body?.enabled;if(typeof enabled!=='boolean')return res.status(400).json({error:'Trạng thái bật/tắt không hợp lệ'});try{const q=await pool.query('UPDATE bot_settings SET enabled=$1,updated_at=NOW(),updated_by=$2 WHERE id=1 RETURNING enabled,bot_count,updated_at',[enabled,req.user.id]);res.json({ok:true,settings:q.rows[0]});}catch(e){console.error('BOT_ADMIN_UPDATE_ERROR',e);res.status(500).json({error:'Không cập nhật được hệ thống BOT'});}});
+app.post('/api/admin/bots',auth,owner,async(req,res)=>{const enabled=req.body?.enabled,botCount=req.body?.botCount;if(typeof enabled!=='boolean'&&botCount===undefined)return res.status(400).json({error:'Dữ liệu BOT không hợp lệ'});if(botCount!==undefined&&(!Number.isInteger(Number(botCount))||Number(botCount)<1||Number(botCount)>100))return res.status(400).json({error:'Số BOT phải từ 1 đến 100'});try{const q=await pool.query("UPDATE bot_settings SET enabled=COALESCE($1,enabled),bot_count=COALESCE($2,bot_count),updated_at=NOW(),updated_by=$3 WHERE id=1 RETURNING enabled,bot_count,updated_at",[typeof enabled==='boolean'?enabled:null,botCount===undefined?null:Number(botCount),req.user.id]);res.json({ok:true,settings:q.rows[0]});}catch(e){console.error('BOT_ADMIN_UPDATE_ERROR',e);res.status(500).json({error:'Không cập nhật được hệ thống BOT'});}});
 app.post('/api/admin/notice',auth,owner,async(req,res)=>{const message=String(req.body?.message||'').trim().slice(0,240);if(!message)return res.status(400).json({error:'Nội dung thông báo trống'});await pool.query('INSERT INTO notices(message) VALUES($1)',[message]);io.emit('notice:new',{message});res.json({ok:true});});
 
 // Automated crowned accounts: clearly disclosed as automated accounts, not human users.
@@ -284,7 +293,7 @@ async function runBotCycle(){
   const lk=await c.query('SELECT pg_try_advisory_lock($1) AS locked',[882734119]);locked=lk.rows[0].locked;if(!locked)return;
   const cfg=await c.query('SELECT enabled,bot_count FROM bot_settings WHERE id=1');if(!cfg.rows[0]?.enabled)return;
   const ownerQ=await c.query("SELECT id FROM players WHERE role='owner' ORDER BY id LIMIT 1");if(!ownerQ.rowCount)return;
-  const bots=await c.query("SELECT p.id,p.balance::text AS vnd,ba.work_started_at,ba.work_reward,ba.work_available_at,COALESCE(cw.balance,0)::text AS casino_balance,COALESCE(bw.balance,0)::text AS baucua_balance,COALESCE(pw.balance,0)::text AS poker_balance,COALESCE(rw.balance,0)::text AS rooster_balance FROM bot_accounts ba JOIN players p ON p.id=ba.player_id LEFT JOIN casino_wallets cw ON cw.player_id=p.id LEFT JOIN baucua_wallets bw ON bw.player_id=p.id LEFT JOIN poker_wallets pw ON pw.player_id=p.id LEFT JOIN rooster_wallets rw ON rw.player_id=p.id WHERE p.is_bot=TRUE ORDER BY ba.next_action_at LIMIT $1",[Math.min(5,Number(cfg.rows[0].bot_count)||20)]);
+  const bots=await c.query("SELECT p.id,p.balance::text AS vnd,ba.work_started_at,ba.work_reward,ba.work_available_at,COALESCE(cw.balance,0)::text AS casino_balance,COALESCE(bw.balance,0)::text AS baucua_balance,COALESCE(pw.balance,0)::text AS poker_balance,COALESCE(rw.balance,0)::text AS rooster_balance FROM bot_accounts ba JOIN players p ON p.id=ba.player_id LEFT JOIN casino_wallets cw ON cw.player_id=p.id LEFT JOIN baucua_wallets bw ON bw.player_id=p.id LEFT JOIN poker_wallets pw ON pw.player_id=p.id LEFT JOIN rooster_wallets rw ON rw.player_id=p.id WHERE p.is_bot=TRUE ORDER BY ba.next_action_at LIMIT $1",[Math.min(10,Number(cfg.rows[0].bot_count)||100)]);
   for(const b of bots.rows){
    await c.query('BEGIN');
    const row=await c.query("SELECT p.balance::text AS vnd,ba.work_started_at,ba.work_reward,ba.work_available_at,cw.balance::text AS casino_balance,bw.balance::text AS baucua_balance,pw.balance::text AS poker_balance,rw.balance::text AS rooster_balance FROM players p JOIN bot_accounts ba ON ba.player_id=p.id LEFT JOIN casino_wallets cw ON cw.player_id=p.id LEFT JOIN baucua_wallets bw ON bw.player_id=p.id LEFT JOIN poker_wallets pw ON pw.player_id=p.id LEFT JOIN rooster_wallets rw ON rw.player_id=p.id WHERE p.id=$1 FOR UPDATE OF p,ba",[b.id]);
@@ -333,8 +342,7 @@ async function runBotCycle(){
     if(payout>0)payout=Math.floor(payout*mult);
     await c.query('UPDATE casino_wallets SET balance=balance-$1+$2,updated_at=NOW() WHERE player_id=$3',[bet,payout,b.id]);
     await c.query("INSERT INTO casino_rounds(player_id,game,bet,pick,result,payout,detail) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)",[b.id,g,bet,pick,result,payout,JSON.stringify(detail)]);
-    const cw=await c.query('SELECT balance::text AS balance FROM casino_wallets WHERE player_id=$1 FOR UPDATE',[b.id]),available=BigInt(cw.rows[0].balance),currentVnd=BigInt((await c.query('SELECT balance::text AS balance FROM players WHERE id=$1',[b.id])).rows[0].balance),room=9223372036854775807n-currentVnd,maxXu=room/10000n*1000n,withdrawXu=(available/1000n*1000n)<maxXu?(available/1000n*1000n):maxXu;
-    if(withdrawXu>=1000n){const credit=withdrawXu*10n;await c.query('UPDATE casino_wallets SET balance=balance-$1,updated_at=NOW() WHERE player_id=$2',[withdrawXu.toString(),b.id]);await c.query('UPDATE players SET balance=balance+$1 WHERE id=$2',[credit.toString(),b.id]);await c.query("INSERT INTO bot_activity(player_id,action,game,bet,payout,owner_credit_vnd,detail) VALUES($1,'withdraw','casino',0,0,0,$2::jsonb)",[b.id,JSON.stringify({xuWithdrawn:withdrawXu.toString(),vndAdded:credit.toString(),automatic:true})]);}
+
    }else if(game.key==='baucua'){
     const animal=BAU_CUA[crypto.randomInt(BAU_CUA.length)],dice=Array.from({length:3},()=>BAU_CUA[crypto.randomInt(BAU_CUA.length)]),bets={[animal]:bet};payout=bet*dice.filter(v=>v===animal).length;result=payout?'win':'lose';detail={animal,dice};
     await c.query('UPDATE baucua_wallets SET balance=balance-$1+$2,updated_at=NOW() WHERE player_id=$3',[bet,payout,b.id]);
@@ -348,6 +356,9 @@ async function runBotCycle(){
     await c.query('UPDATE poker_wallets SET balance=balance-$1+$2,updated_at=NOW() WHERE player_id=$3',[bet,payout,b.id]);
     await c.query("INSERT INTO poker_rounds(player_id,bet,player_hand,dealer_hand,deck,status,result,payout,finished_at) VALUES($1,$2,$3::jsonb,$4::jsonb,$5::jsonb,'finished',$6,$7,NOW())",[b.id,bet,JSON.stringify(hand),JSON.stringify(dealer),JSON.stringify(remaining),result,payout]);
    }
+   const walletBalanceQ=await c.query('SELECT balance::text AS balance FROM '+walletTable+' WHERE player_id=$1 FOR UPDATE',[b.id]);
+   const availableXu=BigInt(walletBalanceQ.rows[0]?.balance||0),currentVndQ=await c.query('SELECT balance::text AS balance FROM players WHERE id=$1',[b.id]),currentVnd=BigInt(currentVndQ.rows[0].balance),roomVnd=9223372036854775807n-currentVnd,maxWithdrawXu=roomVnd/10000n*1000n,withdrawXu=(availableXu/1000n*1000n)<maxWithdrawXu?(availableXu/1000n*1000n):maxWithdrawXu;
+   if(withdrawXu>=1000n){const creditVnd=withdrawXu*10n;await c.query('UPDATE '+walletTable+' SET balance=balance-$1,updated_at=NOW() WHERE player_id=$2',[withdrawXu.toString(),b.id]);await c.query('UPDATE players SET balance=balance+$1 WHERE id=$2',[creditVnd.toString(),b.id]);await c.query("INSERT INTO bot_activity(player_id,action,game,detail) VALUES($1,'withdraw',$2,$3::jsonb)",[b.id,game.key,JSON.stringify({xuWithdrawn:withdrawXu.toString(),vndAdded:creditVnd.toString(),rate:'1000 xu = 10000 VND',automatic:true})]);}
    const loss=Math.max(0,bet-payout),ownerCredit=BigInt(loss)*10n;
    if(ownerCredit>0n){
     const ow=await c.query("SELECT balance::text AS balance FROM players WHERE id=$1 FOR UPDATE",[ownerQ.rows[0].id]);
