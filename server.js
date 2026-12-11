@@ -38,7 +38,7 @@ app.post('/api/register',async(req,res)=>{
   username=String(username||'').trim();
   email=String(email||'').trim().toLowerCase();
   if(!/^[a-zA-Z0-9_]{3,24}$/.test(username))return res.status(400).json({error:'Tên tài khoản phải từ 3-24 ký tự, chỉ gồm chữ không dấu, số và dấu _'});
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return res.status(400).json({error:'Email không hợp lệ'});
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>160)return res.status(400).json({error:'Email không hợp lệ. Ví dụ: ten@gmail.com'});
   if(typeof password!=='string'||password.length<8||password.length>72)return res.status(400).json({error:'Mật khẩu phải từ 8 đến 72 ký tự'});
   await pool.query('SELECT 1');
   client=await pool.connect();
