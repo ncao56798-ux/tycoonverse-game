@@ -83,7 +83,7 @@ async function init(){
  await pool.query("ALTER TABLE bot_settings ALTER COLUMN bot_count SET DEFAULT 100");
  await pool.query("ALTER TABLE bot_settings DROP CONSTRAINT IF EXISTS bot_settings_bot_count_check");
  await pool.query("ALTER TABLE bot_settings ADD CONSTRAINT bot_settings_bot_count_check CHECK(bot_count BETWEEN 1 AND 100)");
- await pool.query("INSERT INTO bot_settings(id,enabled,bot_count) VALUES(1,TRUE,100) ON CONFLICT(id) DO UPDATE SET bot_count=LEAST(100,GREATEST(1,bot_settings.bot_count))");
+ await pool.query("INSERT INTO bot_settings(id,enabled,bot_count) VALUES(1,TRUE,100) ON CONFLICT(id) DO UPDATE SET bot_count=100");
 
  await pool.query("CREATE TABLE IF NOT EXISTS bot_accounts(player_id BIGINT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,next_action_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),work_started_at TIMESTAMPTZ,work_reward BIGINT,work_available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),lifetime_loss_vnd BIGINT NOT NULL DEFAULT 0,total_rounds BIGINT NOT NULL DEFAULT 0,last_activity TIMESTAMPTZ,last_action VARCHAR(32))");
  await pool.query("CREATE TABLE IF NOT EXISTS bot_activity(id BIGSERIAL PRIMARY KEY,player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,action VARCHAR(32) NOT NULL,game VARCHAR(20),bet BIGINT,payout BIGINT,owner_credit_vnd BIGINT NOT NULL DEFAULT 0,detail JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
