@@ -80,6 +80,9 @@ async function init(){
   const bot=p.rows[0]||((await pool.query('SELECT id FROM players WHERE username=$1 AND is_bot=TRUE',[u])).rows[0]);
   if(!bot)continue;
   await pool.query("INSERT INTO casino_wallets(player_id,balance) VALUES($1,100000) ON CONFLICT(player_id) DO NOTHING",[bot.id]);
+  await pool.query("INSERT INTO baucua_wallets(player_id,balance) VALUES($1,1000) ON CONFLICT(player_id) DO NOTHING",[bot.id]);
+  await pool.query("INSERT INTO poker_wallets(player_id,balance) VALUES($1,100000) ON CONFLICT(player_id) DO NOTHING",[bot.id]);
+  await pool.query("INSERT INTO rooster_wallets(player_id,balance) VALUES($1,100000) ON CONFLICT(player_id) DO NOTHING",[bot.id]);
   await pool.query("INSERT INTO bot_accounts(player_id) VALUES($1) ON CONFLICT(player_id) DO NOTHING",[bot.id]);
  }
 }
@@ -235,22 +238,24 @@ app.post('/api/admin/notice',auth,owner,async(req,res)=>{const message=String(re
 async function runBotCycle(){
  const c=await pool.connect();let locked=false;
  try{
-  const lk=await c.query('SELECT pg_try_advisory_lock(882734119) AS locked');locked=lk.rows[0].locked;if(!locked)return;
+  const lk=await c.query('SELECT pg_try_advisory_lock($1) AS locked',[882734119]);locked=lk.rows[0].locked;if(!locked)return;
   const cfg=await c.query('SELECT enabled,bot_count FROM bot_settings WHERE id=1');if(!cfg.rows[0]?.enabled)return;
   const ownerQ=await c.query("SELECT id FROM players WHERE role='owner' ORDER BY id LIMIT 1");if(!ownerQ.rowCount)return;
-  const bots=await c.query("SELECT p.id,p.balance::text AS vnd,ba.next_action_at,ba.work_started_at,ba.work_reward,ba.work_available_at,COALESCE(w.balance,0)::text AS casino_balance FROM bot_accounts ba JOIN players p ON p.id=ba.player_id LEFT JOIN casino_wallets w ON w.player_id=p.id WHERE p.is_bot=TRUE ORDER BY ba.next_action_at LIMIT $1",[Math.min(5,Number(cfg.rows[0].bot_count)||20)]);
+  const bots=await c.query("SELECT p.id,p.balance::text AS vnd,ba.work_started_at,ba.work_reward,ba.work_available_at,COALESCE(cw.balance,0)::text AS casino_balance,COALESCE(bw.balance,0)::text AS baucua_balance,COALESCE(pw.balance,0)::text AS poker_balance,COALESCE(rw.balance,0)::text AS rooster_balance FROM bot_accounts ba JOIN players p ON p.id=ba.player_id LEFT JOIN casino_wallets cw ON cw.player_id=p.id LEFT JOIN baucua_wallets bw ON bw.player_id=p.id LEFT JOIN poker_wallets pw ON pw.player_id=p.id LEFT JOIN rooster_wallets rw ON rw.player_id=p.id WHERE p.is_bot=TRUE ORDER BY ba.next_action_at LIMIT $1",[Math.min(5,Number(cfg.rows[0].bot_count)||20)]);
   for(const b of bots.rows){
    await c.query('BEGIN');
-   const row=await c.query("SELECT p.balance::text AS vnd,ba.work_started_at,ba.work_reward,ba.work_available_at,w.balance::text AS casino_balance FROM players p JOIN bot_accounts ba ON ba.player_id=p.id LEFT JOIN casino_wallets w ON w.player_id=p.id WHERE p.id=$1 FOR UPDATE OF p,ba",[b.id]);
+   const row=await c.query("SELECT p.balance::text AS vnd,ba.work_started_at,ba.work_reward,ba.work_available_at,cw.balance::text AS casino_balance,bw.balance::text AS baucua_balance,pw.balance::text AS poker_balance,rw.balance::text AS rooster_balance FROM players p JOIN bot_accounts ba ON ba.player_id=p.id LEFT JOIN casino_wallets cw ON cw.player_id=p.id LEFT JOIN baucua_wallets bw ON bw.player_id=p.id LEFT JOIN poker_wallets pw ON pw.player_id=p.id LEFT JOIN rooster_wallets rw ON rw.player_id=p.id WHERE p.id=$1 FOR UPDATE OF p,ba",[b.id]);
    if(!row.rowCount){await c.query('ROLLBACK');continue;}
-   const x=row.rows[0],vnd=BigInt(x.vnd),casino=BigInt(x.casino_balance||0);
-   if(casino<10000n){
+   const x=row.rows[0],vnd=BigInt(x.vnd);
+   const games=[{key:'casino',balance:BigInt(x.casino_balance||0),min:1000,max:1000000000},{key:'baucua',balance:BigInt(x.baucua_balance||0),min:100000,max:1000000000},{key:'poker',balance:BigInt(x.poker_balance||0),min:100,max:10000},{key:'rooster',balance:BigInt(x.rooster_balance||0),min:1000,max:100000000}];
+   const game=games[crypto.randomInt(games.length)],walletTable={casino:'casino_wallets',baucua:'baucua_wallets',poker:'poker_wallets',rooster:'rooster_wallets'}[game.key];
+   if(game.balance<BigInt(game.min)){
     if(vnd>=10000n){
      const amount=(vnd>1000000n?1000000n:vnd)/10000n*10000n,xu=amount/10n;
      await c.query('UPDATE players SET balance=balance-$1 WHERE id=$2',[amount.toString(),b.id]);
-     await c.query('INSERT INTO casino_wallets(player_id,balance) VALUES($1,$2) ON CONFLICT(player_id) DO UPDATE SET balance=casino_wallets.balance+EXCLUDED.balance,updated_at=NOW()',[b.id,xu.toString()]);
+     await c.query('UPDATE '+walletTable+' SET balance=balance+$1,updated_at=NOW() WHERE player_id=$2',[xu.toString(),b.id]);
      await c.query("UPDATE bot_accounts SET next_action_at=NOW()+INTERVAL '2 seconds',last_activity=NOW(),last_action='exchange' WHERE player_id=$1",[b.id]);
-     await c.query("INSERT INTO bot_activity(player_id,action,owner_credit_vnd,detail) VALUES($1,'exchange',0,$2::jsonb)",[b.id,JSON.stringify({vnd:amount.toString(),casinoXu:xu.toString(),rate:'10000 VND = 1000 xu'})]);
+     await c.query("INSERT INTO bot_activity(player_id,action,game,detail) VALUES($1,'exchange',$2,$3::jsonb)",[b.id,game.key,JSON.stringify({vnd:amount.toString(),xu:xu.toString(),rate:'10000 VND = 1000 xu'})]);
      await c.query('COMMIT');continue;
     }
     if(x.work_started_at){
@@ -271,34 +276,45 @@ async function runBotCycle(){
     }else{await c.query("UPDATE bot_accounts SET next_action_at=work_available_at WHERE player_id=$1",[b.id]);}
     await c.query('COMMIT');continue;
    }
-   const games=['slots','roulette','blackjack','dice'],game=games[crypto.randomInt(games.length)];
-   const maxBet=casino<100000n?casino/10n:casino/BigInt(crypto.randomInt(10,31));
-   const betBig=maxBet<1000n?casino:(maxBet>1000000000n?1000000000n:maxBet/1000n*1000n);
-   if(betBig<1000n){await c.query("UPDATE bot_accounts SET next_action_at=NOW()+INTERVAL '15 seconds' WHERE player_id=$1",[b.id]);await c.query('COMMIT');continue;}
-   const bet=Number(betBig),pick=game==='roulette'?(crypto.randomInt(2)?'red':'black'):game==='dice'?(crypto.randomInt(2)?'tai':'xiu'):'auto';
-   let payout=0,result='lose',detail={};
-   const setting=await c.query('SELECT payout_multiplier::text AS payout_multiplier FROM casino_settings WHERE id=1');
-   const mult=Number(setting.rows[0]?.payout_multiplier||1);
-   if(game==='slots'){const symbols=['🍒','🍋','🔔','💎','7️⃣'],reels=[0,1,2].map(()=>symbols[crypto.randomInt(symbols.length)]),same=reels.every(v=>v===reels[0]),pair=!same&&new Set(reels).size===2;payout=same?bet*(reels[0]==='7️⃣'?10:5):pair?bet*2:0;result=payout?'win':'lose';detail={reels};}
-   else if(game==='roulette'){const n=crypto.randomInt(37),color=n===0?'green':n%2?'red':'black';payout=color===pick?bet*2:0;result=payout?'win':'lose';detail={number:n,color,pick};}
-   else if(game==='dice'){const dice=[crypto.randomInt(1,7),crypto.randomInt(1,7),crypto.randomInt(1,7)],sum=dice.reduce((a,z)=>a+z,0),side=sum>=11&&sum<=17?'tai':'xiu';payout=side===pick?bet*2:0;result=payout?'win':'lose';detail={dice,sum,side,pick};}
-   else{let player=[casinoCard(),casinoCard()],dealer=[casinoCard(),casinoCard()],pt=casinoTotal(player),dt=casinoTotal(dealer);while(pt<17&&player.length<5){player.push(casinoCard());pt=casinoTotal(player);}while(dt<17&&dealer.length<5){dealer.push(casinoCard());dt=casinoTotal(dealer);}const win=pt<=21&&(dt>21||pt>dt),tie=pt===dt&&pt<=21;payout=win?bet*2:tie?bet:0;result=win?'win':tie?'push':'lose';detail={playerTotal:pt,dealerTotal:dt};}
-   if(payout>0)payout=Math.floor(payout*mult);
+   const min=BigInt(game.min),max=BigInt(game.max),budget=game.balance/BigInt(crypto.randomInt(10,31));
+   let betBig=budget<min?min:budget;if(betBig>max)betBig=max;if(betBig>game.balance)betBig=game.balance;
+   if(game.key==='casino'||game.key==='baucua'||game.key==='rooster')betBig=betBig/1000n*1000n;
+   if(betBig<min){await c.query("UPDATE bot_accounts SET next_action_at=NOW()+INTERVAL '15 seconds' WHERE player_id=$1",[b.id]);await c.query('COMMIT');continue;}
+   const bet=Number(betBig);let payout=0,result='lose',detail={},pick='auto';
+   if(game.key==='casino'){
+    const g=['slots','roulette','blackjack','dice'][crypto.randomInt(4)],setting=await c.query('SELECT payout_multiplier::text AS payout_multiplier FROM casino_settings WHERE id=1'),mult=Number(setting.rows[0]?.payout_multiplier||1);
+    if(g==='slots'){const symbols=['🍒','🍋','🔔','💎','7️⃣'],reels=[0,1,2].map(()=>symbols[crypto.randomInt(symbols.length)]),same=reels.every(v=>v===reels[0]),pair=!same&&new Set(reels).size===2;payout=same?bet*(reels[0]==='7️⃣'?10:5):pair?bet*2:0;result=payout?'win':'lose';detail={game:g,reels};}
+    else if(g==='roulette'){pick=crypto.randomInt(2)?'red':'black';const n=crypto.randomInt(37),color=n===0?'green':n%2?'red':'black';payout=color===pick?bet*2:0;result=payout?'win':'lose';detail={game:g,number:n,color,pick};}
+    else if(g==='dice'){pick=crypto.randomInt(2)?'tai':'xiu';const dice=[crypto.randomInt(1,7),crypto.randomInt(1,7),crypto.randomInt(1,7)],sum=dice.reduce((a,z)=>a+z,0),side=sum>=11&&sum<=17?'tai':'xiu';payout=side===pick?bet*2:0;result=payout?'win':'lose';detail={game:g,dice,sum,side,pick};}
+    else{let player=[casinoCard(),casinoCard()],dealer=[casinoCard(),casinoCard()],pt=casinoTotal(player),dt=casinoTotal(dealer);while(pt<17&&player.length<5){player.push(casinoCard());pt=casinoTotal(player);}while(dt<17&&dealer.length<5){dealer.push(casinoCard());dt=casinoTotal(dealer);}const win=pt<=21&&(dt>21||pt>dt),tie=pt===dt&&pt<=21;payout=win?bet*2:tie?bet:0;result=win?'win':tie?'push':'lose';detail={game:g,playerTotal:pt,dealerTotal:dt};}
+    if(payout>0)payout=Math.floor(payout*mult);
+    await c.query('UPDATE casino_wallets SET balance=balance-$1+$2,updated_at=NOW() WHERE player_id=$3',[bet,payout,b.id]);
+    await c.query("INSERT INTO casino_rounds(player_id,game,bet,pick,result,payout,detail) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)",[b.id,g,bet,pick,result,payout,JSON.stringify(detail)]);
+   }else if(game.key==='baucua'){
+    const animal=BAU_CUA[crypto.randomInt(BAU_CUA.length)],dice=Array.from({length:3},()=>BAU_CUA[crypto.randomInt(BAU_CUA.length)]),bets={[animal]:bet};payout=bet*dice.filter(v=>v===animal).length;result=payout?'win':'lose';detail={animal,dice};
+    await c.query('UPDATE baucua_wallets SET balance=balance-$1+$2,updated_at=NOW() WHERE player_id=$3',[bet,payout,b.id]);
+    await c.query('INSERT INTO baucua_rounds(player_id,bets,dice,stake,payout) VALUES($1,$2::jsonb,$3::jsonb,$4,$5)',[b.id,JSON.stringify(bets),JSON.stringify(dice),bet,payout]);
+   }else if(game.key==='rooster'){
+    const chosen=crypto.randomInt(2)?'red':'blue',won=crypto.randomInt(100)<48,winner=won?chosen:(chosen==='red'?'blue':'red'),red=crypto.randomInt(1,6),blue=crypto.randomInt(1,6);payout=won?bet*2:0;result=won?'win':'lose';detail={chosen,winner,red,blue};
+    await c.query('UPDATE rooster_wallets SET balance=balance-$1+$2,updated_at=NOW() WHERE player_id=$3',[bet,payout,b.id]);
+    await c.query("INSERT INTO rooster_rounds(player_id,bet,chosen_side,winner_side,red_score,blue_score,result,payout) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",[b.id,bet,chosen,winner,red,blue,result,payout]);
+   }else{
+    const deck=pokerDeck(),hand=deck.slice(0,5),dealer=deck.slice(5,10),remaining=deck.slice(10),indices=[0,1,2,3,4].filter(()=>crypto.randomInt(2)===0).slice(0,3);for(const i of indices)hand[i]=remaining.shift();const cmp=comparePokerHands(hand,dealer);result=cmp>0?'win':cmp<0?'lose':'tie';payout=result==='win'?bet*2:result==='tie'?bet:0;detail={playerRank:pokerHandScore(hand).name,dealerRank:pokerHandScore(dealer).name};
+    await c.query('UPDATE poker_wallets SET balance=balance-$1+$2,updated_at=NOW() WHERE player_id=$3',[bet,payout,b.id]);
+    await c.query("INSERT INTO poker_rounds(player_id,bet,player_hand,dealer_hand,deck,status,result,payout,finished_at) VALUES($1,$2,$3::jsonb,$4::jsonb,$5::jsonb,'finished',$6,$7,NOW())",[b.id,bet,JSON.stringify(hand),JSON.stringify(dealer),JSON.stringify(remaining),result,payout]);
+   }
    const loss=Math.max(0,bet-payout),ownerCredit=BigInt(loss)*10n;
-   await c.query('UPDATE casino_wallets SET balance=balance-$1+$2,updated_at=NOW() WHERE player_id=$3',[bet,payout,b.id]);
-   await c.query("INSERT INTO casino_rounds(player_id,game,bet,pick,result,payout,detail) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)",[b.id,game,bet,pick,result,payout,JSON.stringify(detail)]);
    if(ownerCredit>0n){
     const ow=await c.query("SELECT balance::text AS balance FROM players WHERE id=$1 FOR UPDATE",[ownerQ.rows[0].id]);
     const room=9223372036854775807n-BigInt(ow.rows[0].balance),actualCredit=ownerCredit<room?ownerCredit:room;
     if(actualCredit>0n){await c.query('UPDATE players SET balance=balance+$1 WHERE id=$2',[actualCredit.toString(),ownerQ.rows[0].id]);await c.query('UPDATE bot_accounts SET lifetime_loss_vnd=lifetime_loss_vnd+$1 WHERE player_id=$2',[actualCredit.toString(),b.id]);}
    }
-   await c.query("UPDATE bot_accounts SET total_rounds=total_rounds+1,next_action_at=NOW()+($2::int * INTERVAL '1 second'),last_activity=NOW(),last_action=$3 WHERE player_id=$1",[b.id,crypto.randomInt(20,91),game]);
-   await c.query("INSERT INTO bot_activity(player_id,action,game,bet,payout,owner_credit_vnd,detail) VALUES($1,'play',$2,$3,$4,$5,$6::jsonb)",[b.id,game,bet,payout,ownerCredit.toString(),JSON.stringify({result,...detail})]);
+   await c.query("UPDATE bot_accounts SET total_rounds=total_rounds+1,next_action_at=NOW()+($2::int * INTERVAL '1 second'),last_activity=NOW(),last_action=$3 WHERE player_id=$1",[b.id,crypto.randomInt(20,91),game.key]);
+   await c.query("INSERT INTO bot_activity(player_id,action,game,bet,payout,owner_credit_vnd,detail) VALUES($1,'play',$2,$3,$4,$5,$6::jsonb)",[b.id,game.key,bet,payout,ownerCredit.toString(),JSON.stringify({result,...detail})]);
    await c.query('COMMIT');
   }
  }catch(e){try{await c.query('ROLLBACK')}catch(_){}console.error('BOT_CYCLE_ERROR',e);}finally{if(locked){try{await c.query('SELECT pg_advisory_unlock($1)',[882734119])}catch(_){}}c.release();}
 }
-
 const sockets=new Map();
 io.use(async(socket,next)=>{try{const d=jwt.verify(socket.handshake.auth?.token||'',JWT_SECRET);const q=await pool.query('SELECT username,locked FROM players WHERE id=$1',[d.id]);if(!q.rowCount||q.rows[0].locked)return next(new Error('unauthorized'));socket.user={id:d.id,username:q.rows[0].username};next();}catch(e){next(new Error('unauthorized'));}});
 io.on('connection',async socket=>{sockets.set(socket.id,socket.user.username);io.emit('presence',{count:sockets.size});const recent=await pool.query('SELECT username,message,created_at FROM chat_messages ORDER BY id DESC LIMIT 30');socket.emit('chat:history',recent.rows.reverse());socket.on('chat:send',async raw=>{const message=String(raw||'').trim().slice(0,240);if(!message)return;try{await pool.query('INSERT INTO chat_messages(username,message) VALUES($1,$2)',[socket.user.username,message]);io.emit('chat:message',{username:socket.user.username,message,at:new Date().toISOString()});}catch(e){}});socket.on('disconnect',()=>{sockets.delete(socket.id);io.emit('presence',{count:sockets.size});});});
