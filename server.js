@@ -93,6 +93,7 @@ async function init(){
  await pool.query(`CREATE TABLE IF NOT EXISTS rooster_rounds(id BIGSERIAL PRIMARY KEY,player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,bet BIGINT NOT NULL CHECK(bet>0),chosen_side VARCHAR(8) NOT NULL CHECK(chosen_side IN ('red','blue')),winner_side VARCHAR(8) NOT NULL CHECK(winner_side IN ('red','blue')),red_score INT NOT NULL,blue_score INT NOT NULL,result VARCHAR(8) NOT NULL CHECK(result IN ('win','lose')),payout BIGINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
  await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS is_bot BOOLEAN NOT NULL DEFAULT FALSE");
  await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS display_name VARCHAR(60)");
+ await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS avatar_data TEXT");
  await pool.query("CREATE TABLE IF NOT EXISTS bot_settings(id INT PRIMARY KEY DEFAULT 1 CHECK(id=1),enabled BOOLEAN NOT NULL DEFAULT TRUE,bot_count INT NOT NULL DEFAULT 100,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_by BIGINT REFERENCES players(id))");
  await pool.query("ALTER TABLE bot_settings ALTER COLUMN bot_count SET DEFAULT 100");
  await pool.query("ALTER TABLE bot_settings DROP CONSTRAINT IF EXISTS bot_settings_bot_count_check");
