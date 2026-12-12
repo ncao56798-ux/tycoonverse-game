@@ -183,22 +183,31 @@ async function init(){
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY(player_id,win_date)
  )`);
- await pool.query(`CREATE OR REPLACE FUNCTION tv_announce_daily_big_win() RETURNS TRIGGER AS $bigwin$
- DECLARE pid BIGINT; player_label TEXT; game_label TEXT; win_value NUMERIC(30,0); inserted_id BIGINT;
+ await pool.query(`CREATE TABLE IF NOT EXISTS daily_big_win_totals(
+  player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  win_date DATE NOT NULL,
+  cumulative_win NUMERIC(30,0) NOT NULL DEFAULT 0,
+  last_game VARCHAR(40) NOT NULL DEFAULT '',
+  PRIMARY KEY(player_id,win_date)
+ );
+ CREATE OR REPLACE FUNCTION tv_announce_daily_big_win() RETURNS TRIGGER AS $bigwin$
+ DECLARE pid BIGINT; player_label TEXT; game_label TEXT; payout_value NUMERIC(30,0); bet_value NUMERIC(30,0); win_delta NUMERIC(30,0); total_value NUMERIC(30,0); inserted_id BIGINT; day_value DATE;
  BEGIN
-  IF TG_OP='UPDATE' AND COALESCE(NEW.payout,0)<=COALESCE(OLD.payout,0) THEN RETURN NEW; END IF;
-  win_value:=COALESCE(NEW.payout,0)::numeric;
-  IF win_value<100000000000 THEN RETURN NEW; END IF;
+  IF TG_OP='UPDATE' AND COALESCE((to_jsonb(NEW)->>'payout')::numeric,0)<=COALESCE((to_jsonb(OLD)->>'payout')::numeric,0) THEN RETURN NEW; END IF;
+  payout_value:=COALESCE((to_jsonb(NEW)->>'payout')::numeric,0);
+  bet_value:=COALESCE((to_jsonb(NEW)->>'bet')::numeric,0);
+  win_delta:=GREATEST(payout_value-bet_value,0);
+  IF win_delta<=0 THEN RETURN NEW; END IF;
   IF TG_TABLE_NAME='soccer_matches' THEN
    SELECT player_id INTO pid FROM soccer_teams WHERE id=NEW.team_id;
   ELSE
-   pid:=NEW.player_id;
+   pid:=NULLIF(to_jsonb(NEW)->>'player_id','')::bigint;
   END IF;
   IF pid IS NULL THEN RETURN NEW; END IF;
   SELECT COALESCE(display_name,username) INTO player_label FROM players WHERE id=pid AND COALESCE(is_bot,FALSE)=FALSE;
   IF player_label IS NULL THEN RETURN NEW; END IF;
   game_label:=CASE TG_TABLE_NAME
-   WHEN 'casino_rounds' THEN CASE COALESCE(NEW.game,'casino') WHEN 'roulette' THEN 'Roulette' WHEN 'odd_even' THEN 'Chẵn Lẻ' WHEN 'slots' THEN 'Slot' WHEN 'dice' THEN 'Xúc Xắc' WHEN 'blackjack' THEN 'Blackjack' ELSE 'Club Casino' END
+   WHEN 'casino_rounds' THEN CASE COALESCE(to_jsonb(NEW)->>'game','casino') WHEN 'roulette' THEN 'Roulette' WHEN 'odd_even' THEN 'Chẵn Lẻ' WHEN 'slots' THEN 'Slot' WHEN 'dice' THEN 'Xúc Xắc' WHEN 'blackjack' THEN 'Blackjack' ELSE 'Club Casino' END
    WHEN 'baucua_rounds' THEN 'Bầu Cua'
    WHEN 'rooster_rounds' THEN 'Đấu Kê'
    WHEN 'poker_rounds' THEN 'Poker'
@@ -209,14 +218,22 @@ async function init(){
    WHEN 'soccer_matches' THEN 'Bóng Đá'
    ELSE TG_TABLE_NAME
   END;
-  INSERT INTO daily_big_win_announcements(player_id,win_date,game_name,payout)
-   VALUES(pid,(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,game_label,win_value)
-   ON CONFLICT(player_id,win_date) DO NOTHING
-   RETURNING player_id INTO inserted_id;
-  IF inserted_id IS NOT NULL THEN
-   PERFORM pg_notify('big_win_announcement',json_build_object(
-    'message','🎉 CHÚC MỪNG '||player_label||' vừa thắng '||to_char(win_value,'FM999,999,999,999,999,999,999')||' VND tại sảnh '||game_label||'! 🏆'
-   )::text);
+  day_value:=(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date;
+  INSERT INTO daily_big_win_totals(player_id,win_date,cumulative_win,last_game)
+   VALUES(pid,day_value,win_delta,game_label)
+   ON CONFLICT(player_id,win_date) DO UPDATE
+    SET cumulative_win=daily_big_win_totals.cumulative_win+EXCLUDED.cumulative_win,last_game=EXCLUDED.last_game
+   RETURNING cumulative_win INTO total_value;
+  IF total_value>=100000000000 THEN
+   INSERT INTO daily_big_win_announcements(player_id,win_date,game_name,payout)
+    VALUES(pid,day_value,game_label,total_value)
+    ON CONFLICT(player_id,win_date) DO NOTHING
+    RETURNING player_id INTO inserted_id;
+   IF inserted_id IS NOT NULL THEN
+    PERFORM pg_notify('big_win_announcement',json_build_object(
+     'message','🎉 CHÚC MỪNG '||player_label||' đã thắng cộng dồn '||to_char(total_value,'FM999,999,999,999,999,999,999')||' VND trong ngày tại sảnh '||game_label||'! 🏆'
+    )::text);
+   END IF;
   END IF;
   RETURN NEW;
  END; $bigwin$ LANGUAGE plpgsql`);
