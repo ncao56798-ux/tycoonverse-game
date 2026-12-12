@@ -157,30 +157,50 @@ async function trainSoccerPlayer(id){try{const d=await api('/api/soccer/train',{
 async function playSoccerMatch(){const b=$('soccerMatchBtn'),bet=$('soccerBet').value;b.disabled=true;try{const amount=BigInt(bet||0);if(amount<100000n||amount>10000000000n)throw Error('Mức cược từ 100.000 đến 10.000.000.000 VND.');if(!confirm('Xác nhận trừ '+money(bet)+' VND trực tiếp từ ví chính để thi đấu?'))return;const d=await api('/api/soccer/match',{method:'POST',body:JSON.stringify({bet})}),m=d.match;const label=m.result==='win'?'🎉 CHIẾN THẮNG! Nhận tổng 5 lần tiền cược.':m.result==='draw'?'🤝 HÒA! Hoàn lại 98% tiền cược.':'💪 THUA! Mất toàn bộ tiền cược.';$('soccerMatchResult').innerHTML='<strong>🏟️ TYCOONVERSE FC '+m.team_score+' - '+m.opponent_score+' '+esc(m.opponent)+'</strong><div style="margin-top:6px">'+label+'</div><div>Tiền cược: '+money(m.bet)+' · Tiền trả: '+money(m.payout)+' VND</div>';await loadSoccer();}catch(e){toast(e.message);}finally{b.disabled=false;}}
 
 let casinoShopBusy=false;
+const CASINO_SHOP_FALLBACK=[
+ {key:'felt_royal',name:'Thảm bàn Hoàng Gia',slot:'table',slotName:'Mặt bàn',price:'124987500000000',icon:'🟩',description:'Giao diện mặt bàn xanh ngọc sang trọng.'},
+ {key:'felt_neon',name:'Thảm bàn Neon',slot:'table',slotName:'Mặt bàn',price:'299970000000000',icon:'🌌',description:'Mặt bàn ánh neon xanh tím.'},
+ {key:'frame_gold',name:'Khung đại gia',slot:'avatar',slotName:'Khung đại diện',price:'199980000000000',icon:'🖼️',description:'Khung hồ sơ ánh vàng.'},
+ {key:'frame_diamond',name:'Khung Kim Cương',slot:'avatar',slotName:'Khung đại diện',price:'449955000000000',icon:'💠',description:'Khung hồ sơ hiệu ứng kim cương.'},
+ {key:'dealer_crown',name:'Danh hiệu Nhà Sưu Tầm',slot:'title',slotName:'Danh hiệu',price:'249975000000000',icon:'👑',description:'Danh hiệu trang trí trong bộ sưu tập Casino.'},
+ {key:'dealer_phoenix',name:'Danh hiệu Phượng Hoàng',slot:'title',slotName:'Danh hiệu',price:'599940000000000',icon:'🔥',description:'Danh hiệu rực lửa trong bộ sưu tập Casino.'},
+ {key:'win_spark',name:'Hiệu ứng Chiến Thắng',slot:'effect',slotName:'Hiệu ứng',price:'374962500000000',icon:'✨',description:'Hiệu ứng ánh sao khi mở trang Casino.'},
+ {key:'win_lightning',name:'Hiệu ứng Sấm Sét',slot:'effect',slotName:'Hiệu ứng',price:'749925000000000',icon:'⚡',description:'Hiệu ứng sấm sét trang trí khi mở trang Casino.'}
+];
 async function loadCasinoShop(){
  const root=$('casinoShopItems'),inventory=$('casinoShopInventory'),history=$('casinoShopHistory');if(!root||!inventory||!history)return;
- root.textContent='Đang tải cửa hàng...';inventory.textContent='Đang tải bộ sưu tập...';history.textContent='Đang tải lịch sử...';
+ const items=CASINO_SHOP_FALLBACK;let owned=[],historyRows=[],stateError='';
+ root.innerHTML='';inventory.textContent='Đang tải bộ sưu tập...';history.textContent='Đang tải lịch sử...';
  try{
-  const d=await api('/api/casino-shop/state'),items=Array.isArray(d.items)?d.items:[],owned=Array.isArray(d.owned)?d.owned:[],historyRows=Array.isArray(d.history)?d.history:[],ownedMap=new Map(owned.map(x=>[x.item_key,x]));
-  $('casinoShopBalance').textContent=Number(d.balance||0).toLocaleString('vi-VN')+' VND';$('casinoShopOwnedCount').textContent=owned.length+' / '+items.length;root.innerHTML='';
-  for(const item of items){
-   const card=document.createElement('article');card.className='panel';card.style.cssText='margin:0;background:linear-gradient(145deg,#17263c,#0a1726);border:1px solid #4b4678';
-   const icon=document.createElement('div');icon.style.cssText='font-size:42px;text-align:center;padding:8px';icon.textContent=item.icon;
-   const title=document.createElement('h3');title.style.textAlign='center';title.textContent=item.name;
-   const desc=document.createElement('p');desc.className='muted';desc.style.cssText='min-height:38px;font-size:12px;text-align:center';desc.textContent=item.description;
-   const slot=document.createElement('div');slot.style.cssText='text-align:center;color:#c4b5fd;font-size:11px';slot.textContent='Nhóm: '+item.slotName;
-   const price=document.createElement('strong');price.style.cssText='display:block;text-align:center;color:#f5d77a;font-size:17px;margin:9px 0';price.textContent=Number(item.price).toLocaleString('vi-VN')+' VND';
-   const existing=ownedMap.get(item.key),button=document.createElement('button');button.style.width='100%';
-   if(existing){button.disabled=true;button.textContent=existing.equipped?'✨ ĐANG TRANG BỊ':'✅ ĐÃ SỞ HỮU';}
-   else{button.className='primary';button.disabled=casinoShopBusy;button.textContent='🛒 MUA VẬT PHẨM';button.addEventListener('click',()=>buyCasinoShopItem(item.key,item.name,item.price));}
-   card.append(icon,title,desc,slot,price,button);root.append(card);
-  }
-  inventory.innerHTML='';
-  if(!owned.length)inventory.textContent='Bạn chưa có vật phẩm. Hãy mua món đầu tiên bằng tiền ví chính.';
-  else for(const entry of owned){const item=items.find(x=>x.key===entry.item_key);const row=document.createElement('div');row.className='notice';row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap';const info=document.createElement('div');const name=document.createElement('strong');name.textContent=(item?.icon||'✨')+' '+(item?.name||entry.item_key);const detail=document.createElement('div');detail.className='muted';detail.textContent=(item?.slotName||'Vật phẩm')+' · '+Number(entry.price).toLocaleString('vi-VN')+' VND';info.append(name,detail);const btn=document.createElement('button');btn.textContent=entry.equipped?'✨ ĐANG DÙNG':'⚙️ TRANG BỊ';btn.disabled=!!entry.equipped;btn.addEventListener('click',()=>equipCasinoShopItem(entry.item_key));row.append(info,btn);inventory.append(row);}
-  history.innerHTML='';if(!historyRows.length)history.textContent='Chưa có giao dịch mua hàng.';
-  else for(const entry of historyRows){const item=items.find(x=>x.key===entry.item_key);const row=document.createElement('div');row.className='notice';row.textContent=(item?.icon||'✨')+' '+(item?.name||entry.item_key)+' · '+Number(entry.price).toLocaleString('vi-VN')+' VND · '+new Date(entry.purchased_at).toLocaleString('vi-VN');history.append(row);}
- }catch(e){root.textContent='Không tải được Shop Casino: '+e.message;inventory.textContent='Không tải được bộ sưu tập.';history.textContent='Không tải được lịch sử.';}
+  const d=await api('/api/casino-shop/state');
+  if(Array.isArray(d.items)&&d.items.length)items.splice(0,items.length,...d.items);
+  owned=Array.isArray(d.owned)?d.owned:[];historyRows=Array.isArray(d.history)?d.history:[];
+  $('casinoShopBalance').textContent=Number(d.balance||0).toLocaleString('vi-VN')+' VND';
+ }catch(e){
+  stateError=e.message||'Không kết nối được máy chủ Shop Casino.';
+  $('casinoShopBalance').textContent=money(me?.balance||0);
+ }
+ const ownedMap=new Map(owned.map(x=>[x.item_key,x]));
+ $('casinoShopOwnedCount').textContent=owned.length+' / '+items.length;
+ for(const item of items){
+  const card=document.createElement('article');card.className='panel';card.style.cssText='margin:0;background:linear-gradient(145deg,#17263c,#0a1726);border:1px solid #4b4678;min-width:0';
+  const icon=document.createElement('div');icon.style.cssText='font-size:42px;text-align:center;padding:8px';icon.textContent=item.icon||'✨';
+  const title=document.createElement('h3');title.style.textAlign='center';title.textContent=item.name||'Vật phẩm Casino';
+  const desc=document.createElement('p');desc.className='muted';desc.style.cssText='min-height:38px;font-size:12px;text-align:center';desc.textContent=item.description||'Vật phẩm trang trí trong game.';
+  const slot=document.createElement('div');slot.style.cssText='text-align:center;color:#c4b5fd;font-size:11px';slot.textContent='Nhóm: '+(item.slotName||item.slot||'Khác');
+  const price=document.createElement('strong');price.style.cssText='display:block;text-align:center;color:#f5d77a;font-size:15px;margin:9px 0;overflow-wrap:anywhere';price.textContent=money(item.price);
+  const existing=ownedMap.get(item.key),button=document.createElement('button');button.style.width='100%';
+  if(existing){button.disabled=true;button.textContent=existing.equipped?'✨ ĐANG TRANG BỊ':'✅ ĐÃ SỞ HỮU';}
+  else{button.className='primary';button.disabled=!!stateError||casinoShopBusy;button.textContent=stateError?'⚠️ MÁY CHỦ CHƯA KẾT NỐI':'🛒 MUA VẬT PHẨM';button.addEventListener('click',()=>buyCasinoShopItem(item.key,item.name,item.price));}
+  card.append(icon,title,desc,slot,price,button);root.append(card);
+ }
+ inventory.innerHTML='';
+ if(!owned.length)inventory.textContent=stateError?'Chưa lấy được dữ liệu bộ sưu tập. Danh sách sản phẩm vẫn được hiển thị bên trên.':'Bạn chưa có vật phẩm. Hãy mua món đầu tiên bằng tiền ví chính.';
+ else for(const entry of owned){const item=items.find(x=>x.key===entry.item_key);const row=document.createElement('div');row.className='notice';row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap';const label=document.createElement('span');label.textContent=(item?.icon||'✨')+' '+(item?.name||entry.item_key);const status=document.createElement('strong');status.textContent=entry.equipped?'✨ ĐANG TRANG BỊ':'ĐÃ SỞ HỮU';row.append(label,status);if(!entry.equipped){const equip=document.createElement('button');equip.textContent='TRANG BỊ';equip.onclick=()=>equipCasinoShopItem(entry.item_key);row.append(equip);}inventory.append(row);}
+ history.innerHTML='';
+ if(!historyRows.length)history.textContent=stateError?'Chưa tải được lịch sử mua hàng.':'Chưa có giao dịch mua hàng.';
+ else for(const entry of historyRows){const item=items.find(x=>x.key===entry.item_key);const row=document.createElement('div');row.className='notice';row.textContent=(item?.icon||'✨')+' '+(item?.name||entry.item_key)+' · '+money(entry.price)+' · '+new Date(entry.purchased_at).toLocaleString('vi-VN');history.append(row);}
+ if(stateError){const note=document.createElement('div');note.className='muted';note.style.cssText='margin-top:10px;color:#fbbf24';note.textContent='Lưu ý: '+stateError+' Danh sách vật phẩm đang hiển thị từ danh mục dự phòng; chức năng mua sẽ mở lại khi máy chủ phản hồi.';root.append(note);}
 }
 async function buyCasinoShopItem(itemKey,itemName,price){
  if(casinoShopBusy)return;if(!confirm('Mua '+itemName+' với giá '+Number(price).toLocaleString('vi-VN')+' VND từ ví chính?'))return;
