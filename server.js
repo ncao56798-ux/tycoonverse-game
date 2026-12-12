@@ -7,10 +7,19 @@ const jwt=require('jsonwebtoken');
 const path=require('path');
 const crypto=require('crypto');
 const app=express(), server=http.createServer(app), io=new Server(server);
+app.disable('x-powered-by');
+app.use((req,res,next)=>{
+ res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('X-Frame-Options','DENY');
+ res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+ res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+ next();
+});
 const publicSupportRate=new Map();
 const PORT=process.env.PORT||10000;
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?{rejectUnauthorized:false}:false,max:15,connectionTimeoutMillis:10000,idleTimeoutMillis:30000});
-const JWT_SECRET=process.env.JWT_SECRET||'dev-only-change-this-secret';
+const JWT_SECRET=process.env.JWT_SECRET;
+if(!JWT_SECRET)throw new Error('JWT_SECRET is required; configure it in the Render environment before starting the service.');
 app.use(express.json({limit:'1mb'}));
 app.use(express.static(path.join(__dirname,'public')));
 async function init(){
@@ -468,4 +477,10 @@ const sockets=new Map();
 io.use(async(socket,next)=>{try{const d=jwt.verify(socket.handshake.auth?.token||'',JWT_SECRET);const q=await pool.query('SELECT username,display_name,avatar_data,role,locked,is_bot FROM players WHERE id=$1',[d.id]);if(!q.rowCount||q.rows[0].locked)return next(new Error('unauthorized'));socket.user={id:d.id,username:q.rows[0].username,displayName:q.rows[0].display_name||q.rows[0].username,avatarUrl:q.rows[0].avatar_data||null,role:q.rows[0].role,isBot:q.rows[0].is_bot};next();}catch(e){next(new Error('unauthorized'));}});
 io.on('connection',async socket=>{socket.join('global-chat');if(socket.user.role==='owner'){socket.join('owner-support');io.emit('owner:arrival',{displayName:socket.user.displayName||socket.user.username,at:Date.now()});}sockets.set(socket.id,{id:socket.user.id,username:socket.user.username,displayName:socket.user.displayName,isBot:socket.user.isBot});getPresence().then(p=>io.emit('presence',p)).catch(e=>console.error('PRESENCE_BROADCAST_ERROR',e));pool.query('SELECT muted FROM server_music_settings WHERE id=1').then(q=>socket.emit('music:server-control',{muted:!!q.rows[0]?.muted})).catch(e=>console.error('MUSIC_CONTROL_SOCKET_ERROR',e));const recent=await pool.query("SELECT cm.username,cm.message,cm.created_at,p.avatar_data AS avatar_url,COALESCE(p.role='owner',false) AS is_owner,CASE WHEN p.role='owner' THEN 20 ELSE COALESCE(va.level,0) END AS vip_level FROM chat_messages cm LEFT JOIN players p ON COALESCE(p.display_name,p.username)=cm.username LEFT JOIN vip_accounts va ON va.player_id=p.id ORDER BY cm.id DESC LIMIT 50");socket.emit('chat:history',recent.rows.reverse());socket.on('chat:send',async raw=>{const message=String(raw||'').trim().slice(0,240);if(!message)return;try{const chatName=socket.user.displayName||socket.user.username;const recent=await pool.query("SELECT COUNT(*)::int AS n FROM chat_messages WHERE username=$1 AND created_at>NOW()-INTERVAL '10 seconds'",[chatName]);if(recent.rows[0].n>=5){await pool.query("INSERT INTO violation_alerts(player_id,reason,evidence) VALUES($1,$2,$3::jsonb)",[socket.user.id,'Spam chat: gửi quá 5 tin nhắn trong 10 giây',JSON.stringify({message,windowSeconds:10,count:Number(recent.rows[0].n)+1})]);return;}await pool.query('INSERT INTO chat_messages(username,message) VALUES($1,$2)',[chatName,message]);io.to('global-chat').emit('chat:message',{username:chatName,message,avatar_url:socket.user.avatarUrl||null,isOwner:socket.user.role==='owner',vipLevel:socket.user.role==='owner'?20:0,at:new Date().toISOString()});}catch(e){console.error('CHAT_SEND_ERROR',e.message);}});socket.on('disconnect',()=>{sockets.delete(socket.id);getPresence().then(p=>io.emit('presence',p)).catch(e=>console.error('PRESENCE_BROADCAST_ERROR',e));});});
 app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
+app.use((err,req,res,next)=>{
+ if(res.headersSent)return next(err);
+ const status=err.status===413?413:(Number.isInteger(err.status)&&err.status>=400&&err.status<600?err.status:500);
+ if(status>=500)console.error('HTTP_UNHANDLED_ERROR',req.method,req.path,err);
+ res.status(status).json({error:status===413?'Dữ liệu gửi lên quá lớn.':status>=500?'Máy chủ gặp lỗi. Vui lòng thử lại sau.':(err.message||'Yêu cầu không hợp lệ.')});
+});
 (async()=>{try{if(process.env.DATABASE_URL){await init();setInterval(()=>runBotCycle().catch(e=>console.error('BOT_TIMER_ERROR',e)),10000);setInterval(()=>settleNumberDraws().catch(e=>console.error('NUMBER_DRAW_TIMER_ERROR',e)),3000);}else console.warn('DATABASE_URL is not set; API will be unavailable until the database is linked.');server.listen(PORT,'0.0.0.0',()=>console.log('Tycoonverse listening on '+PORT));}catch(e){console.error('Database initialization failed',e);process.exit(1);}})();
