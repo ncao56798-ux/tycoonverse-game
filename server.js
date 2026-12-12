@@ -483,4 +483,25 @@ app.use((err,req,res,next)=>{
  if(status>=500)console.error('HTTP_UNHANDLED_ERROR',req.method,req.path,err);
  res.status(status).json({error:status===413?'Dữ liệu gửi lên quá lớn.':status>=500?'Máy chủ gặp lỗi. Vui lòng thử lại sau.':(err.message||'Yêu cầu không hợp lệ.')});
 });
-(async()=>{try{if(process.env.DATABASE_URL){await init();setInterval(()=>runBotCycle().catch(e=>console.error('BOT_TIMER_ERROR',e)),10000);setInterval(()=>settleNumberDraws().catch(e=>console.error('NUMBER_DRAW_TIMER_ERROR',e)),3000);}else console.warn('DATABASE_URL is not set; API will be unavailable until the database is linked.');server.listen(PORT,'0.0.0.0',()=>console.log('Tycoonverse listening on '+PORT));}catch(e){console.error('Database initialization failed',e);process.exit(1);}})();
+async function runStartupDiagnostics(){
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN READ ONLY');
+  const tables=await c.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name");
+  const tableNames=tables.rows.map(r=>r.table_name);
+  const playerStats=tableNames.includes('players')
+   ? (await c.query("SELECT COUNT(*)::int AS players,COUNT(*) FILTER(WHERE is_bot=true)::int AS bots,COUNT(*) FILTER(WHERE balance<0 OR bank_balance<0)::int AS negative_wallets,COUNT(*) FILTER(WHERE locked=true)::int AS locked FROM players")).rows[0]
+   : {error:'players table missing'};
+  const walletTables=await c.query("SELECT table_name FROM information_schema.columns WHERE table_schema='public' AND column_name='balance' AND table_name LIKE '%wallet%' ORDER BY table_name");
+  const negativeWallets=[];
+  for(const row of walletTables.rows){
+   const table=row.table_name;
+   const q=await c.query('SELECT COUNT(*)::int AS n FROM '+ '"'+table.replace(/"/g,'""') +'"' +' WHERE balance<0');
+   if(q.rows[0].n)negativeWallets.push({table,count:q.rows[0].n});
+  }
+  await c.query('COMMIT');
+  console.log('STARTUP_DB_DIAGNOSTICS',JSON.stringify({tableCount:tableNames.length,tables:tableNames,players:playerStats,negativeGameWallets:negativeWallets,checkedAt:new Date().toISOString()}));
+ }catch(e){try{await c.query('ROLLBACK')}catch(_){}console.error('STARTUP_DB_DIAGNOSTICS_FAILED',e.message);}
+ finally{c.release();}
+}
+(async()=>{try{if(process.env.DATABASE_URL){await init();await runStartupDiagnostics();setInterval(()=>runBotCycle().catch(e=>console.error('BOT_TIMER_ERROR',e)),10000);setInterval(()=>settleNumberDraws().catch(e=>console.error('NUMBER_DRAW_TIMER_ERROR',e)),3000);}else console.warn('DATABASE_URL is not set; API will be unavailable until the database is linked.');server.listen(PORT,'0.0.0.0',()=>console.log('Tycoonverse listening on '+PORT));}catch(e){console.error('Database initialization failed',e);process.exit(1);}})();
