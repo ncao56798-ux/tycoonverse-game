@@ -437,6 +437,25 @@ async function runBotCycle(){
    const row=await c.query("SELECT p.balance::text AS vnd,ba.work_started_at,ba.work_reward,ba.work_available_at,cw.balance::text AS casino_balance,bw.balance::text AS baucua_balance,pw.balance::text AS poker_balance,rw.balance::text AS rooster_balance FROM players p JOIN bot_accounts ba ON ba.player_id=p.id LEFT JOIN casino_wallets cw ON cw.player_id=p.id LEFT JOIN baucua_wallets bw ON bw.player_id=p.id LEFT JOIN poker_wallets pw ON pw.player_id=p.id LEFT JOIN rooster_wallets rw ON rw.player_id=p.id WHERE p.id=$1 FOR UPDATE OF p,ba",[b.id]);
    if(!row.rowCount){await c.query('ROLLBACK');continue;}
    const x=row.rows[0],vnd=BigInt(x.vnd);
+   // Bots occasionally inspect public neighborhood rentals and rent only within their VND budget.
+   if(crypto.randomInt(100)<18){
+    const currentLease=await c.query("SELECT 1 FROM neighborhood_plots WHERE tenant_id=$1 AND lease_until>NOW() LIMIT 1",[b.id]);
+    if(!currentLease.rowCount){
+     const listing=await c.query("SELECT plot,owner_id,rent_per_day FROM neighborhood_plots WHERE is_listed=TRUE AND rent_per_day>0 AND owner_id<>$1 AND (tenant_id IS NULL OR lease_until<=NOW()) AND rent_per_day<=$2::bigint ORDER BY random() LIMIT 1 FOR UPDATE SKIP LOCKED",[b.id,(vnd/5n).toString()]);
+     if(listing.rowCount){
+      const lease=listing.rows[0],rent=BigInt(lease.rent_per_day);
+      const fresh=await c.query("SELECT balance::text AS balance FROM players WHERE id=$1 FOR UPDATE",[b.id]);
+      if(fresh.rowCount&&BigInt(fresh.rows[0].balance)>=rent){
+       await c.query("UPDATE players SET balance=balance-$1 WHERE id=$2",[rent.toString(),b.id]);
+       await c.query("UPDATE players SET balance=balance+$1 WHERE id=$2",[rent.toString(),lease.owner_id]);
+       await c.query("UPDATE neighborhood_plots SET tenant_id=$1,lease_until=NOW()+INTERVAL '24 hours' WHERE plot=$2",[b.id,lease.plot]);
+       await c.query("UPDATE bot_accounts SET next_action_at=NOW()+INTERVAL '2 minutes',last_activity=NOW(),last_action='rent_property' WHERE player_id=$1",[b.id]);
+       await c.query("INSERT INTO bot_activity(player_id,action,game,bet,payout,detail) VALUES($1,'rent_property','neighborhood',$2,0,$3::jsonb)",[b.id,rent.toString(),JSON.stringify({plot:Number(lease.plot)+1,rentPerDay:rent.toString(),durationHours:24,automated:true})]);
+       await c.query('COMMIT');continue;
+      }
+     }
+    }
+   }
    const games=[{key:'casino',balance:BigInt(x.casino_balance||0),min:1000,max:1000000000},{key:'baucua',balance:BigInt(x.baucua_balance||0),min:100000,max:1000000000},{key:'poker',balance:BigInt(x.poker_balance||0),min:100,max:10000},{key:'rooster',balance:BigInt(x.rooster_balance||0),min:1000,max:100000000}];
    const game=games[crypto.randomInt(games.length)],walletTable={casino:'casino_wallets',baucua:'baucua_wallets',poker:'poker_wallets',rooster:'rooster_wallets'}[game.key];
    if(game.balance<BigInt(game.min)){
