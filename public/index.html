@@ -123,7 +123,14 @@
 .roulette-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .roulette-controls .field{margin:0}
 @media(max-width:420px){.roulette-stage{width:min(78vw,290px)}.roulette-lobby{padding:12px}}
- .shop-title-badge,.shop-effect-badge{display:inline-block;margin:2px 3px;padding:2px 6px;border-radius:7px;font-size:10px;font-weight:900;vertical-align:middle}.shop-title-badge{color:#ffe7a1;background:linear-gradient(100deg,#59400b,#38244f);border:1px solid #e9bd58;box-shadow:0 0 8px #e9bd5855}.shop-effect-badge{color:#a9f7ff;background:linear-gradient(100deg,#123b55,#302052);border:1px solid #5be5f4;box-shadow:0 0 9px #5be5f455}.my-shop-cosmetic-tag{position:absolute;left:50%;bottom:-13px;transform:translateX(-50%);white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;padding:2px 5px;border-radius:7px;background:#17283b;color:#ffe7a1;border:1px solid #5be5f4;font-size:9px;font-weight:900;z-index:2}#myAvatarFrame{position:relative}</style></head><body><section id="auth" class="auth"><div class="logo">TYCOON<span>VERSE</span></div><p>Kiến tạo thành phố trong mơ. Xây dựng bất động sản, phát triển kinh tế và giao lưu cùng người chơi trên toàn máy chủ.</p><div id="welcomeNeonBanner" class="welcome-neon-banner" role="status" aria-label="Xin Chào Mấy Ní"><span>✨ XIN CHÀO MẤY NÍ ✨</span></div>
+ .shop-title-badge,.shop-effect-badge{display:inline-block;margin:2px 3px;padding:2px 6px;border-radius:7px;font-size:10px;font-weight:900;vertical-align:middle}.shop-title-badge{color:#ffe7a1;background:linear-gradient(100deg,#59400b,#38244f);border:1px solid #e9bd58;box-shadow:0 0 8px #e9bd5855}.shop-effect-badge{color:#a9f7ff;background:linear-gradient(100deg,#123b55,#302052);border:1px solid #5be5f4;box-shadow:0 0 9px #5be5f455}.my-shop-cosmetic-tag{position:absolute;left:50%;bottom:-13px;transform:translateX(-50%);white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;padding:2px 5px;border-radius:7px;background:#17283b;color:#ffe7a1;border:1px solid #5be5f4;font-size:9px;font-weight:900;z-index:2}#myAvatarFrame{position:relative}
+#free-message-runner{position:fixed;z-index:99999;top:12px;left:0;width:100%;display:none;pointer-events:none;padding:0 10px}
+#free-message-runner.is-running{display:block}
+#free-message-runner .free-message-track{width:min(760px,100%);margin:auto;overflow:hidden;border:1px solid #7cf7ff;border-radius:999px;background:linear-gradient(100deg,#071b2b,#18204c,#071b2b);box-shadow:0 0 12px #20e7ff99,0 0 28px #7b35ff66;color:#fff;padding:10px 0}
+#free-message-runner .free-message-text{display:block;width:max-content;white-space:nowrap;padding-left:100%;font-size:clamp(13px,3.4vw,17px);font-weight:1000;letter-spacing:.6px;text-shadow:0 0 8px #00eaff;animation:freeMessageScroll 6.5s linear forwards}
+@keyframes freeMessageScroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+@media(prefers-reduced-motion:reduce){#free-message-runner .free-message-text{animation-duration:12s}}
+</style></head><body><div id="free-message-runner" role="status" aria-live="polite"><div class="free-message-track"><span class="free-message-text">📢 TẤT CẢ ĐỀU MIỄN PHÍ — NÓI KHÔNG VỚI NẠP 📢</span></div></div><section id="auth" class="auth"><div class="logo">TYCOON<span>VERSE</span></div><p>Kiến tạo thành phố trong mơ. Xây dựng bất động sản, phát triển kinh tế và giao lưu cùng người chơi trên toàn máy chủ.</p><div id="welcomeNeonBanner" class="welcome-neon-banner" role="status" aria-label="Xin Chào Mấy Ní"><span>✨ XIN CHÀO MẤY NÍ ✨</span></div>
 <div class="live-presence" aria-live="polite"><span class="live-dot"></span><span>ĐANG TRỰC TUYẾN:</span><span>👤 Người chơi <b id="lobbyHumanOnline">0</b></span><span class="bot-count">👑 BOT đang chơi <b id="lobbyBotOnline">0</b></span><span>🌐 Tổng <b id="lobbyTotalOnline">0</b></span></div>
 <div class="support-donation" role="note" aria-label="Thông tin ủng hộ máy chủ">
 <svg class="shin-dance" viewBox="0 0 110 120" role="img" aria-label="Bé hoạt hình đang cầm bảng thông báo" xmlns="http://www.w3.org/2000/svg">
@@ -458,4 +465,19 @@ async function createAdminSubAccount(){const username=$('subAdminUsername').valu
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function logout(){if(presenceTimer)clearInterval(presenceTimer);presenceTimer=null;localStorage.removeItem('tv_token');token='';if(socket)socket.disconnect();$('game').classList.add('hidden');$('auth').classList.remove('hidden');showLogin()}
 async function restoreSession(attempt=0){if(!token)return;try{const d=await api('/api/me');enter(d.user);}catch(e){const status=e.status||0;if(status===401||status===403){localStorage.removeItem('tv_token');token='';showLogin();$('authMsg').textContent='Phiên đăng nhập đã hết hạn hoặc tài khoản không còn khả dụng. Vui lòng đăng nhập lại.';return;}if(attempt<8){const delay=Math.min(30000,1500*Math.pow(2,attempt));setTimeout(()=>restoreSession(attempt+1),delay);return;}$('authMsg').textContent='Máy chủ đang tạm mất kết nối. Tài khoản vẫn được lưu; hệ thống sẽ thử kết nối lại.';setTimeout(()=>restoreSession(attempt+1),30000);}}if(token)restoreSession();
+
+(function(){
+ const runner=document.getElementById('free-message-runner');
+ if(!runner||runner.dataset.ready==='1')return;
+ runner.dataset.ready='1';
+ function playFreeMessage(){
+  runner.classList.remove('is-running');
+  const text=runner.querySelector('.free-message-text');
+  if(text){text.style.animation='none';void text.offsetWidth;text.style.animation='';}
+  runner.classList.add('is-running');
+  window.setTimeout(()=>runner.classList.remove('is-running'),6800);
+ }
+ playFreeMessage();
+ window.setInterval(playFreeMessage,20000);
+})();
 </script></body></html>
