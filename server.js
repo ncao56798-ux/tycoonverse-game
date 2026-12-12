@@ -174,6 +174,68 @@ async function init(){
  await pool.query("ALTER TABLE soccer_matches ADD COLUMN IF NOT EXISTS bet BIGINT NOT NULL DEFAULT 0");
  await pool.query("ALTER TABLE soccer_matches ADD COLUMN IF NOT EXISTS payout BIGINT NOT NULL DEFAULT 0");
 
+ // Announce a player's first single-round win of at least 100 billion VND once per Vietnam calendar day.
+ await pool.query(`CREATE TABLE IF NOT EXISTS daily_big_win_announcements(
+  player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  win_date DATE NOT NULL,
+  game_name VARCHAR(40) NOT NULL,
+  payout NUMERIC(30,0) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY(player_id,win_date)
+ )`);
+ await pool.query(`CREATE OR REPLACE FUNCTION tv_announce_daily_big_win() RETURNS TRIGGER AS $bigwin$
+ DECLARE pid BIGINT; player_label TEXT; game_label TEXT; win_value NUMERIC(30,0); inserted_id BIGINT;
+ BEGIN
+  IF TG_OP='UPDATE' AND COALESCE(NEW.payout,0)<=COALESCE(OLD.payout,0) THEN RETURN NEW; END IF;
+  win_value:=COALESCE(NEW.payout,0)::numeric;
+  IF win_value<100000000000 THEN RETURN NEW; END IF;
+  IF TG_TABLE_NAME='soccer_matches' THEN
+   SELECT player_id INTO pid FROM soccer_teams WHERE id=NEW.team_id;
+  ELSE
+   pid:=NEW.player_id;
+  END IF;
+  IF pid IS NULL THEN RETURN NEW; END IF;
+  SELECT COALESCE(display_name,username) INTO player_label FROM players WHERE id=pid AND COALESCE(is_bot,FALSE)=FALSE;
+  IF player_label IS NULL THEN RETURN NEW; END IF;
+  game_label:=CASE TG_TABLE_NAME
+   WHEN 'casino_rounds' THEN CASE COALESCE(NEW.game,'casino') WHEN 'roulette' THEN 'Roulette' WHEN 'odd_even' THEN 'Chẵn Lẻ' WHEN 'slots' THEN 'Slot' WHEN 'dice' THEN 'Xúc Xắc' WHEN 'blackjack' THEN 'Blackjack' ELSE 'Club Casino' END
+   WHEN 'baucua_rounds' THEN 'Bầu Cua'
+   WHEN 'rooster_rounds' THEN 'Đấu Kê'
+   WHEN 'poker_rounds' THEN 'Poker'
+   WHEN 'vip_bala_rounds' THEN 'VIP Ba Lá'
+   WHEN 'vip_dice_rounds' THEN 'VIP Xúc Xắc'
+   WHEN 'vip_fruit_rounds' THEN 'VIP Trái Cây'
+   WHEN 'number_draw_bets' THEN 'Sổ Số 3 Phút'
+   WHEN 'soccer_matches' THEN 'Bóng Đá'
+   ELSE TG_TABLE_NAME
+  END;
+  INSERT INTO daily_big_win_announcements(player_id,win_date,game_name,payout)
+   VALUES(pid,(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,game_label,win_value)
+   ON CONFLICT(player_id,win_date) DO NOTHING
+   RETURNING player_id INTO inserted_id;
+  IF inserted_id IS NOT NULL THEN
+   PERFORM pg_notify('big_win_announcement',json_build_object(
+    'message','🎉 CHÚC MỪNG '||player_label||' vừa thắng '||to_char(win_value,'FM999,999,999,999,999,999,999')||' VND tại sảnh '||game_label||'! 🏆'
+   )::text);
+  END IF;
+  RETURN NEW;
+ END; $bigwin$ LANGUAGE plpgsql`);
+ const payoutTables=await pool.query(`SELECT t.table_name,
+  BOOL_OR(c.column_name='player_id') AS has_player_id,
+  BOOL_OR(c.column_name='team_id') AS has_team_id
+  FROM information_schema.tables t
+  JOIN information_schema.columns c ON c.table_schema=t.table_schema AND c.table_name=t.table_name
+  WHERE t.table_schema='public' AND t.table_type='BASE TABLE'
+  GROUP BY t.table_name
+  HAVING BOOL_OR(c.column_name='payout')
+   AND (BOOL_OR(c.column_name='player_id') OR BOOL_OR(c.column_name='team_id'))`);
+ for(const row of payoutTables.rows){
+  if(row.table_name==='daily_big_win_announcements')continue;
+  const table=row.table_name.replace(/"/g,'""');
+  await pool.query('DROP TRIGGER IF EXISTS tv_daily_big_win ON "'+table+'"');
+  await pool.query('CREATE TRIGGER tv_daily_big_win AFTER INSERT OR UPDATE ON "'+table+'" FOR EACH ROW EXECUTE FUNCTION tv_announce_daily_big_win()');
+ }
+
 }
 function tokenFor(p){return jwt.sign({id:p.id,username:p.username,role:p.role},JWT_SECRET,{expiresIn:'30d'});}
 async function grantHouseIncome(playerId){const c=await pool.connect();try{await c.query('BEGIN');let total=0n;for(const [table,rate] of [['neighborhood_plots',100000000n],['elite_plots',1000000000n]]){const q=await c.query(`SELECT plot,income_paid_until,FLOOR(EXTRACT(EPOCH FROM (NOW()-income_paid_until))/60)::bigint AS minutes FROM ${table} WHERE owner_id=$1 AND house=TRUE AND income_paid_until IS NOT NULL AND income_paid_until<=NOW()-INTERVAL '1 minute' FOR UPDATE`,[playerId]);for(const row of q.rows){const mins=BigInt(row.minutes||0);if(mins>0n){total+=mins*rate;await c.query(`UPDATE ${table} SET income_paid_until=income_paid_until+($1::text||' minutes')::interval WHERE plot=$2`,[mins.toString(),row.plot]);}}}if(total>0n){const p=await c.query('SELECT balance FROM players WHERE id=$1 FOR UPDATE',[playerId]);if(p.rowCount){const current=BigInt(p.rows[0].balance),max=9223372036854775807n,credited=total>max-current?max-current:total;if(credited>0n)await c.query('UPDATE players SET balance=balance+$1::bigint WHERE id=$2',[credited.toString(),playerId]);}}await c.query('COMMIT');}catch(e){await c.query('ROLLBACK');console.error('HOUSE_INCOME_ERROR',e);}finally{c.release();}}
@@ -548,6 +610,15 @@ async function runBotCycle(){
   }
  }catch(e){try{await c.query('ROLLBACK')}catch(_){}console.error('BOT_CYCLE_ERROR',e);}finally{if(locked){try{await c.query('SELECT pg_advisory_unlock($1)',[882734119])}catch(_){}}c.release();}
 }
+async function startBigWinListener(){
+ const client=await pool.connect();
+ await client.query('LISTEN big_win_announcement');
+ client.on('notification',msg=>{
+  try{const data=JSON.parse(msg.payload||'{}');if(data.message)io.emit('notice:new',{message:data.message});}
+  catch(e){console.error('BIG_WIN_ANNOUNCEMENT_PARSE_ERROR',e.message);}
+ });
+ client.on('error',e=>console.error('BIG_WIN_LISTENER_ERROR',e.message));
+}
 function notifyADMINSupport(ticket){io.to('owner-support').emit('support:new-ticket',ticket);}
 const sockets=new Map();
 io.use(async(socket,next)=>{try{const d=jwt.verify(socket.handshake.auth?.token||'',JWT_SECRET);const q=await pool.query('SELECT username,display_name,avatar_data,role,locked,is_bot FROM players WHERE id=$1',[d.id]);if(!q.rowCount||q.rows[0].locked)return next(new Error('unauthorized'));socket.user={id:d.id,username:q.rows[0].username,displayName:q.rows[0].display_name||q.rows[0].username,avatarUrl:q.rows[0].avatar_data||null,role:q.rows[0].role,isBot:q.rows[0].is_bot};next();}catch(e){next(new Error('unauthorized'));}});
@@ -580,4 +651,4 @@ async function runStartupDiagnostics(){
  }catch(e){try{await c.query('ROLLBACK')}catch(_){}console.error('STARTUP_DB_DIAGNOSTICS_FAILED',e.message);}
  finally{c.release();}
 }
-(async()=>{try{if(process.env.DATABASE_URL){await init();await runStartupDiagnostics();setInterval(()=>runBotCycle().catch(e=>console.error('BOT_TIMER_ERROR',e)),10000);setInterval(()=>settleNumberDraws().catch(e=>console.error('NUMBER_DRAW_TIMER_ERROR',e)),3000);}else console.warn('DATABASE_URL is not set; API will be unavailable until the database is linked.');server.listen(PORT,'0.0.0.0',()=>console.log('Tycoonverse listening on '+PORT));}catch(e){console.error('Database initialization failed',e);process.exit(1);}})();
+(async()=>{try{if(process.env.DATABASE_URL){await init();await startBigWinListener();await runStartupDiagnostics();setInterval(()=>runBotCycle().catch(e=>console.error('BOT_TIMER_ERROR',e)),10000);setInterval(()=>settleNumberDraws().catch(e=>console.error('NUMBER_DRAW_TIMER_ERROR',e)),3000);}else console.warn('DATABASE_URL is not set; API will be unavailable until the database is linked.');server.listen(PORT,'0.0.0.0',()=>console.log('Tycoonverse listening on '+PORT));}catch(e){console.error('Database initialization failed',e);process.exit(1);}})();
