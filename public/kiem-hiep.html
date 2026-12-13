@@ -77,7 +77,7 @@ const gate=isoCenter(8,10,w,h);c.fillStyle='#d6bb77';c.font='22px serif';c.textA
 const mob=isoCenter(Math.min(16,iso.x+2),Math.min(11,iso.y+1),w,h);isoMonster(c,mob.x,mob.y);const ep=isoCenter(iso.x,iso.y,w,h);isoHero(c,ep.x,ep.y);
 const m=iso.mctx;m.clearRect(0,0,232,172);m.fillStyle='#526f48';m.fillRect(0,0,232,172);m.fillStyle='#47899a';m.fillRect(100,0,24,172);m.fillStyle='#b49b68';m.fillRect(0,82,232,7);isoObstacles.forEach(o=>{m.fillStyle=o.t==='tree'?'#1d472e':o.t==='house'?'#9a6542':'#898d80';m.fillRect(7+o.x*12,5+o.y*12,7,7)});m.fillStyle='#f4dc7a';m.beginPath();m.arc(7+iso.x*12,5+iso.y*12,5,0,Math.PI*2);m.fill();m.strokeStyle='#f5e6ae';m.strokeRect(2,2,228,168);}
 function isoMove(x,y){if(x<0||y<0||x>=iso.cols||y>=iso.rows)return toast('Bạn đi quá xa bản đồ.');if(isoBlocked(x,y))return toast('Địa hình bị cản, không thể đi qua.');iso.x=x;iso.y=y;drawIsoScene();}
-document.addEventListener('keydown',ev=>{if(!p||$('game').classList.contains('hidden')||$('tab-hunt').classList.contains('hidden'))return;const k=ev.key.toLowerCase(),d={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]}[k];if(!d)return;ev.preventDefault();isoMove(iso.x+d[0],iso.y+d[1]);});
+
 
 document.addEventListener('keydown',ev=>{if(!p||$('game').classList.contains('hidden')||$('tab-hunt').classList.contains('hidden'))return;const k=ev.key.toLowerCase(),d={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]}[k];if(d){ev.preventDefault();isoMove(iso.x+d[0],iso.y+d[1]);return;}if(['1','2','3','4'].includes(k)){ev.preventDefault();({1:attack,2:skill,3:rest,4:usePotion})[k]();}});
 load();
