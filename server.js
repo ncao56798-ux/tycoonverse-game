@@ -1,26 +1,33 @@
-const express=require('express');
-const http=require('http');
-const {Server}=require('socket.io');
-const crypto=require('crypto');
-const app=express(),server=http.createServer(app),io=new Server(server,{cors:{origin:false}});
-const PORT=process.env.PORT||10000;
-app.disable('x-powered-by');
-app.use((req,res,next)=>{res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');next();});
-app.use(express.static('public'));
-app.get('/health',(req,res)=>res.json({ok:true,service:'the-gioi-bai',rooms:rooms.size,players:io.engine.clientsCount}));
-const rooms=new Map();
-function safeName(v){return String(v||'Khach').replace(/[<>]/g,'').trim().slice(0,18)||'Khach';}
-function roomView(r){return {id:r.id,name:r.name,game:r.game,players:r.players.map(p=>({name:p.name,bot:p.bot})),max:r.max};}
-function emitRoom(r){io.to(r.id).emit('roomUpdate',roomView(r));}
-function leave(socket){const id=socket.data.room;if(!id)return;const r=rooms.get(id);if(r){r.players=r.players.filter(p=>p.id!==socket.id);socket.to(id).emit('systemMessage',safeName(socket.data.name)+' đã rời phòng.');if(!r.players.length)rooms.delete(id);else emitRoom(r);}socket.leave(id);socket.data.room=null;}
+const express=require('express'),http=require('http'),{Server}=require('socket.io'),crypto=require('crypto');
+const app=express(),server=http.createServer(app),io=new Server(server,{cors:{origin:false}}),PORT=process.env.PORT||10000,rooms=new Map();
+app.disable('x-powered-by');app.use((q,s,n)=>{s.setHeader('X-Content-Type-Options','nosniff');s.setHeader('X-Frame-Options','DENY');s.setHeader('Referrer-Policy','strict-origin-when-cross-origin');n();});app.use(express.static('public'));
+app.get('/health',(q,s)=>s.json({ok:true,service:'the-gioi-bai',rooms:rooms.size,players:io.engine.clientsCount}));
+const safeName=v=>String(v||'Khach').replace(/[<>]/g,'').trim().slice(0,18)||'Khach';
+const view=r=>({id:r.id,name:r.name,game:r.game,players:r.players.map(p=>({name:p.name,bot:p.bot})),max:r.max,started:r.started});
+function emitRoom(r){io.to(r.id).emit('roomUpdate',view(r));}
+function deck(){let d=[];['♠','♣','♦','♥'].forEach((s,si)=>{for(let v=3;v<=15;v++)d.push({id:v+'-'+si,v,s,rank:v===11?'J':v===12?'Q':v===13?'K':v===14?'A':v===15?'2':String(v),red:si>1});});for(let i=d.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]];}return d;}
+function classify(cards){if(!cards.length)return null;let v=cards.map(c=>c.v).sort((a,b)=>a-b),cnt={};v.forEach(x=>cnt[x]=(cnt[x]||0)+1);let g=Object.values(cnt).sort((a,b)=>b-a);if(v.length===1)return{type:'single',n:1,power:v[0]};if(v.length===2&&g[0]===2)return{type:'pair',n:2,power:v[0]};if(v.length===3&&g[0]===3)return{type:'triple',n:3,power:v[0]};if(v.length===4&&g[0]===4)return{type:'quad',n:4,power:v[0]};if(v.length>=3&&g.every(x=>x===1)&&v.every((x,i)=>i===0||x===v[i-1]+1)&&v[v.length-1]<15)return{type:'straight',n:v.length,power:v[v.length-1]};return null;}
+function publicState(r,forId){return{room:view(r),hands:r.players.map(p=>({name:p.name,bot:p.bot,count:p.hand?.length||0})),hand:r.players.find(p=>p.id===forId)?.hand||[],turn:r.turn,table:r.table,passes:r.passes,lead:r.lead,started:r.started,finished:r.finished,winner:r.winner};}
+function broadcast(r){r.players.forEach(p=>{if(!p.bot)io.to(p.id).emit('gameState',publicState(r,p.id));});}
+function advance(r){r.turn=(r.turn+1)%r.players.length;}
+function chooseBot(r,p){let valid=p.hand.map(c=>[c]).filter(x=>{let c=classify(x);return !r.table||canBeat(c,r.table.combo);});if(!r.table)return valid.sort((a,b)=>a[0].v-b[0].v)[0]||[p.hand[0]];return valid.sort((a,b)=>a[0].v-b[0].v)[0]||null;}
+function canBeat(a,b){return !!a&&(!b||(a.type===b.type&&a.n===b.n&&a.power>b.power));}
+function botStep(r){if(!r.started||r.finished)return;let p=r.players[r.turn];if(!p?.bot)return;setTimeout(()=>{if(!r.started||r.finished||r.players[r.turn]!==p)return;let cards=chooseBot(r,p);if(cards)applyPlay(r,p,cards);else applyPass(r,p);},850+Math.random()*700);}
+function applyPlay(r,p,cards){let combo=classify(cards);if(!combo||!cards.every(c=>p.hand.some(x=>x.id===c.id))||!canBeat(combo,r.table?.combo))return false;p.hand=p.hand.filter(c=>!cards.some(x=>x.id===c.id));r.table={cards,combo,by:p.name};r.lead=r.turn;r.passes=0;if(!p.hand.length){r.finished=true;r.winner=p.name;io.to(r.id).emit('systemMessage',p.name+' đã thắng ván!');}else advance(r);broadcast(r);if(!r.finished)botStep(r);return true;}
+function applyPass(r,p){if(!r.table)return false;r.passes++;advance(r);if(r.passes>=r.players.length-1){r.turn=r.lead;r.passes=0;r.table=null;}broadcast(r);botStep(r);return true;}
+function start(r){if(r.started)return;let d=deck();r.players.forEach(p=>{p.hand=d.splice(0,13).sort((a,b)=>a.v-b.v);});r.started=true;r.finished=false;r.turn=r.players.findIndex(p=>!p.bot);if(r.turn<0)r.turn=0;r.table=null;r.passes=0;r.lead=r.turn;broadcast(r);io.to(r.id).emit('systemMessage','Ván Tiến lên bắt đầu! Mỗi người được chia 13 lá.');botStep(r);}
+function leave(socket){let id=socket.data.room;if(!id)return;let r=rooms.get(id);if(r){r.players=r.players.filter(p=>p.id!==socket.id);if(!r.players.length)rooms.delete(id);else{if(r.started){r.started=false;r.players.forEach(p=>p.hand=[]);io.to(r.id).emit('systemMessage','Người chơi rời bàn, ván đã dừng.');}emitRoom(r);}}socket.leave(id);socket.data.room=null;}
+io.on('connection,socket=>{});
 io.on('connection',socket=>{
- socket.on('identify',name=>{socket.data.name=safeName(name);socket.emit('identified',socket.data.name);});
- socket.on('createRoom',data=>{leave(socket);const id=crypto.randomBytes(3).toString('hex').toUpperCase();const r={id,name:String(data?.name||'Phòng bài').slice(0,28),game:String(data?.game||'Tiến lên miền Nam'),max:4,players:[]};rooms.set(id,r);r.players.push({id:socket.id,name:safeName(socket.data.name),bot:false});socket.data.room=id;socket.join(id);socket.emit('roomJoined',roomView(r));emitRoom(r);});
- socket.on('joinRoom',id=>{const r=rooms.get(String(id||'').toUpperCase());if(!r)return socket.emit('actionError','Không tìm thấy phòng.');if(r.players.length>=r.max)return socket.emit('actionError','Phòng đã đủ người.');leave(socket);r.players.push({id:socket.id,name:safeName(socket.data.name),bot:false});socket.data.room=r.id;socket.join(r.id);socket.emit('roomJoined',roomView(r));socket.to(r.id).emit('systemMessage',safeName(socket.data.name)+' đã vào phòng.');emitRoom(r);});
- socket.on('quickMatch',game=>{let r=[...rooms.values()].find(x=>x.game===game&&x.players.length<x.max);if(!r){socket.emit('actionError','Chưa có phòng phù hợp. Hãy tạo phòng mới.');return;}leave(socket);r.players.push({id:socket.id,name:safeName(socket.data.name),bot:false});socket.data.room=r.id;socket.join(r.id);socket.emit('roomJoined',roomView(r));emitRoom(r);});
- socket.on('chat',msg=>{const r=rooms.get(socket.data.room);if(!r)return;const text=String(msg||'').trim().slice(0,180);if(text)io.to(r.id).emit('chatMessage',{name:safeName(socket.data.name),text,at:Date.now()});});
- socket.on('gameAction',data=>{const r=rooms.get(socket.data.room);if(r)socket.to(r.id).emit('gameAction',{name:safeName(socket.data.name),data});});
- socket.on('leaveRoom',()=>leave(socket));
- socket.on('disconnect',()=>leave(socket));
+ socket.on('identify',n=>{socket.data.name=safeName(n);socket.emit('identified',socket.data.name);});
+ socket.on('createRoom',data=>{leave(socket);let id=crypto.randomBytes(3).toString('hex').toUpperCase(),r={id,name:String(data?.name||'Phòng bài').slice(0,28),game:String(data?.game||'Tiến lên miền Nam'),max:4,players:[],started:false,finished:false,table:null,turn:0,passes:0,lead:0};rooms.set(id,r);r.players.push({id:socket.id,name:safeName(socket.data.name),bot:false,hand:[]});socket.data.room=id;socket.join(id);socket.emit('roomJoined',view(r));emitRoom(r);});
+ socket.on('joinRoom',id=>{let r=rooms.get(String(id||'').toUpperCase());if(!r)return socket.emit('actionError','Không tìm thấy phòng.');if(r.started)return socket.emit('actionError','Ván đã bắt đầu.');if(r.players.length>=r.max)return socket.emit('actionError','Phòng đã đủ người.');leave(socket);r.players.push({id:socket.id,name:safeName(socket.data.name),bot:false,hand:[]});socket.data.room=id=r.id;socket.join(id);socket.emit('roomJoined',view(r));io.to(id).emit('systemMessage',safeName(socket.data.name)+' đã vào phòng.');emitRoom(r);});
+ socket.on('quickMatch',game=>{let r=[...rooms.values()].find(x=>x.game===game&&!x.started&&x.players.length<x.max);if(!r)return socket.emit('actionError','Chưa có phòng phù hợp. Hãy tạo phòng mới.');leave(socket);r.players.push({id:socket.id,name:safeName(socket.data.name),bot:false,hand:[]});socket.data.room=r.id;socket.join(r.id);socket.emit('roomJoined',view(r));emitRoom(r);});
+ socket.on('addBots',()=>{let r=rooms.get(socket.data.room);if(!r||r.started)return;while(r.players.length<4)r.players.push({id:'bot-'+crypto.randomBytes(3).toString('hex'),name:['Bot Minh','Bot Lan','Bot Hùng','Bot An'][r.players.length],bot:true,hand:[]});emitRoom(r);start(r);});
+ socket.on('startGame',()=>{let r=rooms.get(socket.data.room);if(!r)return socket.emit('actionError','Bạn chưa vào phòng.');if(r.started)return socket.emit('actionError','Ván đang diễn ra.');if(r.game!=='Tiến lên miền Nam')return socket.emit('actionError','Luật chơi này sẽ được cập nhật ở phiên bản tiếp theo.');if(r.players.length<2)return socket.emit('actionError','Cần ít nhất 2 người hoặc thêm bot.');while(r.players.length<4)r.players.push({id:'bot-'+crypto.randomBytes(3).toString('hex'),name:'Bot '+['Minh','Lan','Hùng'][r.players.length],bot:true,hand:[]});start(r);});
+ socket.on('playCards',ids=>{let r=rooms.get(socket.data.room),p=r?.players[r.turn];if(!r||!r.started||r.finished||p?.id!==socket.id)return socket.emit('actionError','Chưa đến lượt bạn.');let cards=p.hand.filter(c=>Array.isArray(ids)&&ids.includes(c.id));if(cards.length!==ids.length||!applyPlay(r,p,cards))return socket.emit('actionError','Bộ bài không hợp lệ hoặc không chặn được bài trước.');});
+ socket.on('passTurn',()=>{let r=rooms.get(socket.data.room),p=r?.players[r.turn];if(!r||!r.started||p?.id!==socket.id)return socket.emit('actionError','Chưa đến lượt bạn.');if(!applyPass(r,p))socket.emit('actionError','Bạn không thể bỏ lượt khi đang mở vòng.');});
+ socket.on('chat',m=>{let r=rooms.get(socket.data.room),t=String(m||'').trim().slice(0,180);if(r&&t)io.to(r.id).emit('chatMessage',{name:safeName(socket.data.name),text:t,at:Date.now()});});
+ socket.on('leaveRoom',()=>leave(socket));socket.on('disconnect',()=>leave(socket));
 });
 server.listen(PORT,'0.0.0.0',()=>console.log('The Gioi Bai listening on '+PORT));
