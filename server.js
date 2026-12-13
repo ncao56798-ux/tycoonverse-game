@@ -105,13 +105,20 @@ async function init(){
  await pool.query(`CREATE TABLE IF NOT EXISTS baucua_wallets(player_id BIGINT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,balance BIGINT NOT NULL DEFAULT 1000 CHECK(balance>=0),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
  await pool.query(`CREATE TABLE IF NOT EXISTS app_migrations(key TEXT PRIMARY KEY,applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
  if(process.env.MILITARY_MODE==='true'){
-  const reset=await pool.query("INSERT INTO app_migrations(key) VALUES('military_accounts_reset_first_owner_v1') ON CONFLICT(key) DO NOTHING RETURNING key");
-  if(reset.rowCount){
-   const restricted=await pool.query("SELECT DISTINCT conrelid::regclass::text AS table_name FROM pg_constraint WHERE contype='f' AND confrelid='players'::regclass AND confdeltype IN ('a','r')");
-   for(const row of restricted.rows) await pool.query('DELETE FROM '+row.table_name.split('.').map(x=>'"'+x.replace(/"/g,'""')+'"').join('.'));
-   await pool.query('DELETE FROM players');
-   console.log('MILITARY_ACCOUNT_RESET_COMPLETED');
-  }
+  const resetClient=await pool.connect();
+  try{
+   await resetClient.query('BEGIN');
+   await resetClient.query('SELECT pg_advisory_xact_lock($1)',[726381905]);
+   const reset=await resetClient.query("INSERT INTO app_migrations(key) VALUES('military_accounts_reset_first_owner_v1') ON CONFLICT(key) DO NOTHING RETURNING key");
+   if(reset.rowCount){
+    const restricted=await resetClient.query("SELECT DISTINCT conrelid::regclass::text AS table_name FROM pg_constraint WHERE contype='f' AND confrelid='players'::regclass AND confdeltype IN ('a','r')");
+    for(const row of restricted.rows) await resetClient.query('DELETE FROM '+row.table_name.split('.').map(x=>'"'+x.replace(/"/g,'""')+'"').join('.'));
+    await resetClient.query('DELETE FROM players');
+    console.log('MILITARY_ACCOUNT_RESET_COMPLETED');
+   }
+   await resetClient.query('COMMIT');
+  }catch(e){await resetClient.query('ROLLBACK');throw e;}
+  finally{resetClient.release();}
  }
  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS bank_interest_updated_at TIMESTAMPTZ`);
  await pool.query(`UPDATE players SET bank_interest_updated_at=NOW() WHERE bank_interest_updated_at IS NULL`);
