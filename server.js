@@ -503,15 +503,16 @@ app.post('/api/player/transfer',auth,async(req,res)=>{
  const target=await c.query("SELECT id,username FROM players WHERE LOWER(username)=LOWER($1) AND locked=FALSE",[username]);
  if(!target.rowCount)throw Error('Không tìm thấy tài khoản nhận hoặc tài khoản đã bị khóa.');
  const recipientId=Number(target.rows[0].id);if(recipientId===Number(req.user.id))throw Error('Không thể chuyển tiền cho chính mình.');
+ const fee=(amount*3n+99n)/100n,totalDebit=amount+fee;
  const ids=[Number(req.user.id),recipientId].sort((a,b)=>a-b);
  const locked=await c.query('SELECT id,balance::text AS balance FROM players WHERE id=ANY($1::bigint[]) ORDER BY id FOR UPDATE',[ids]);
  const sender=locked.rows.find(x=>Number(x.id)===Number(req.user.id));const recipient=locked.rows.find(x=>Number(x.id)===recipientId);
- if(!sender||!recipient)throw Error('Tài khoản không còn khả dụng.');if(BigInt(sender.balance)<amount)throw Error('Số dư ví không đủ để chuyển khoản.');
- await c.query('UPDATE players SET balance=balance-$1::bigint WHERE id=$2',[raw,req.user.id]);
+ if(!sender||!recipient)throw Error('Tài khoản không còn khả dụng.');if(BigInt(sender.balance)<totalDebit)throw Error('Số dư ví không đủ để chuyển khoản và thanh toán phí 3%.');
+ await c.query('UPDATE players SET balance=balance-$1::bigint WHERE id=$2',[totalDebit.toString(),req.user.id]);
  await c.query('UPDATE players SET balance=balance+$1::bigint WHERE id=$2',[raw,recipientId]);
  await c.query('INSERT INTO player_transfers(sender_id,recipient_id,amount) VALUES($1,$2,$3)',[req.user.id,recipientId,raw]);
  await c.query('COMMIT');const fresh=await pool.query('SELECT balance::text AS balance FROM players WHERE id=$1',[req.user.id]);
- res.json({ok:true,recipient:target.rows[0].username,amount:raw,balance:fresh.rows[0].balance});
+ res.json({ok:true,recipient:target.rows[0].username,amount:raw,fee:fee.toString(),totalDebit:totalDebit.toString(),balance:fresh.rows[0].balance});
  }catch(e){await c.query('ROLLBACK');res.status(400).json({error:e.message||'Không thể chuyển khoản.'});}finally{c.release();}
 });
 app.get('/api/player/transfers',auth,async(req,res)=>{try{const q=await pool.query("SELECT t.id,t.amount::text AS amount,t.created_at,CASE WHEN t.sender_id=$1 THEN 'out' ELSE 'in' END AS direction,CASE WHEN t.sender_id=$1 THEN r.username ELSE s.username END AS other_username FROM player_transfers t JOIN players s ON s.id=t.sender_id JOIN players r ON r.id=t.recipient_id WHERE t.sender_id=$1 OR t.recipient_id=$1 ORDER BY t.id DESC LIMIT 20",[req.user.id]);res.json({history:q.rows});}catch(e){console.error('PLAYER_TRANSFER_HISTORY_ERROR',e);res.status(500).json({error:'Không tải được lịch sử chuyển khoản.'});}});
