@@ -21,6 +21,10 @@ const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.D
 const JWT_SECRET=process.env.JWT_SECRET;
 if(!JWT_SECRET)throw new Error('JWT_SECRET is required; configure it in the Render environment before starting the service.');
 app.use(express.json({limit:'1mb'}));
+if(process.env.MILITARY_MODE==='true'){
+ app.get('/',(_req,res)=>res.sendFile(path.join(__dirname,'public','military-login.html')));
+ app.get('/index.html',(_req,res)=>res.sendFile(path.join(__dirname,'public','military-login.html')));
+}
 app.use(express.static(path.join(__dirname,'public')));
 async function init(){
  await pool.query(`CREATE TABLE IF NOT EXISTS players(
@@ -748,4 +752,4 @@ async function runStartupDiagnostics(){
  }catch(e){try{await c.query('ROLLBACK')}catch(_){}console.error('STARTUP_DB_DIAGNOSTICS_FAILED',e.message);}
  finally{c.release();}
 }
-(async()=>{try{if(process.env.DATABASE_URL){await init();await startBigWinListener();await runStartupDiagnostics();await runMilitaryBotCycle();setInterval(()=>runMilitaryBotCycle().catch(e=>console.error('MILITARY_BOT_TIMER_ERROR',e)),5*60*1000);setInterval(()=>runBotCycle().catch(e=>console.error('BOT_TIMER_ERROR',e)),10000);setInterval(()=>settleNumberDraws().catch(e=>console.error('NUMBER_DRAW_TIMER_ERROR',e)),3000);}else console.warn('DATABASE_URL is not set; API will be unavailable until the database is linked.');server.listen(PORT,'0.0.0.0',()=>console.log('Tycoonverse listening on '+PORT));}catch(e){console.error('Database initialization failed',e);process.exit(1);}})();
+(async()=>{try{if(process.env.DATABASE_URL){await init();if(process.env.MILITARY_MODE==='true'){await runMilitaryBotCycle();setInterval(()=>runMilitaryBotCycle().catch(e=>console.error('MILITARY_BOT_TIMER_ERROR',e)),5*60*1000);}else{await startBigWinListener();await runStartupDiagnostics();setInterval(()=>runBotCycle().catch(e=>console.error('BOT_TIMER_ERROR',e)),10000);setInterval(()=>settleNumberDraws().catch(e=>console.error('NUMBER_DRAW_TIMER_ERROR',e)),3000);}}else console.warn('DATABASE_URL is not set; API will be unavailable until the database is linked.');server.listen(PORT,'0.0.0.0',()=>console.log('Tycoonverse listening on '+PORT));}catch(e){console.error('Database initialization failed',e);process.exit(1);}})();
