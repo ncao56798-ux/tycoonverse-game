@@ -1,20 +1,10 @@
 {
-  "name": "tycoonverse-game",
+  "name": "the-gioi-bai",
   "version": "1.0.0",
   "private": true,
-  "description": "Multiplayer Vietnamese city tycoon game",
+  "description": "The Gioi Bai - Vietnamese multiplayer card game hub",
   "main": "server.js",
-  "scripts": {
-    "start": "node server.js"
-  },
-  "engines": {
-    "node": ">=20"
-  },
-  "dependencies": {
-    "bcryptjs": "^2.4.3",
-    "express": "^4.21.2",
-    "jsonwebtoken": "^9.0.2",
-    "pg": "^8.13.1",
-    "socket.io": "^4.8.1"
-  }
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "express": "^4.21.2", "socket.io": "^4.8.1" }
 }
