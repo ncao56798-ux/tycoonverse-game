@@ -145,12 +145,12 @@ async function init(){
  await pool.query("ALTER TABLE military_duty_shifts ADD COLUMN IF NOT EXISTS penalty_amount INT NOT NULL DEFAULT 0");
  await pool.query("ALTER TABLE military_duty_shifts ADD COLUMN IF NOT EXISTS punishment_laps INT NOT NULL DEFAULT 0");
  await pool.query("ALTER TABLE military_duty_shifts ADD COLUMN IF NOT EXISTS laps_completed INT NOT NULL DEFAULT 0");
+ await pool.query(`CREATE TABLE IF NOT EXISTS military_bot_profiles(bot_key VARCHAR(32) PRIMARY KEY,display_name VARCHAR(40) NOT NULL,branch VARCHAR(40) NOT NULL DEFAULT 'Lục quân',unit_name VARCHAR(60) NOT NULL DEFAULT 'Đại đội BOT',xp INT NOT NULL DEFAULT 0,completed INT NOT NULL DEFAULT 0,today_xp INT NOT NULL DEFAULT 0,activity_index INT NOT NULL DEFAULT 0,activity_day DATE NOT NULL DEFAULT (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,last_action_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
  await pool.query("ALTER TABLE military_bot_profiles ADD COLUMN IF NOT EXISTS duty_game_day BIGINT NOT NULL DEFAULT 0");
  await pool.query("ALTER TABLE military_bot_profiles ADD COLUMN IF NOT EXISTS duty_active_seconds INT NOT NULL DEFAULT 0");
  await pool.query("ALTER TABLE military_bot_profiles ADD COLUMN IF NOT EXISTS duty_uniform BOOLEAN NOT NULL DEFAULT TRUE");
  await pool.query("ALTER TABLE military_bot_profiles ADD COLUMN IF NOT EXISTS duty_penalty INT NOT NULL DEFAULT 0");
  await pool.query("ALTER TABLE military_bot_profiles ADD COLUMN IF NOT EXISTS duty_laps INT NOT NULL DEFAULT 0");
- await pool.query(`CREATE TABLE IF NOT EXISTS military_bot_profiles(bot_key VARCHAR(32) PRIMARY KEY,display_name VARCHAR(40) NOT NULL,branch VARCHAR(40) NOT NULL DEFAULT 'Lục quân',unit_name VARCHAR(60) NOT NULL DEFAULT 'Đại đội BOT',xp INT NOT NULL DEFAULT 0,completed INT NOT NULL DEFAULT 0,today_xp INT NOT NULL DEFAULT 0,activity_index INT NOT NULL DEFAULT 0,activity_day DATE NOT NULL DEFAULT (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,last_action_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
  await pool.query(`INSERT INTO military_bot_profiles(bot_key,display_name,activity_index) SELECT 'milbot-'||LPAD(n::text,2,'0'),'Chiến sĩ BOT '||LPAD(n::text,2,'0'),n%6 FROM generate_series(1,20) n ON CONFLICT(bot_key) DO NOTHING`);
  await pool.query('ALTER TABLE military_bot_profiles ADD COLUMN IF NOT EXISTS activity_cycle BIGINT NOT NULL DEFAULT floor(extract(epoch FROM NOW())/600)::bigint');
  await pool.query("INSERT INTO military_game_profiles(player_id,display_name,branch,unit_name,game_rank) SELECT id,COALESCE(NULLIF(display_name,''),username),'Lục quân','Trung tâm Huấn luyện','Đại Tướng' FROM players WHERE LOWER(username)='bubu' ON CONFLICT(player_id) DO UPDATE SET game_rank='Đại Tướng'");
