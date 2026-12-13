@@ -104,6 +104,15 @@ async function init(){
  await pool.query(`CREATE TABLE IF NOT EXISTS chat_messages(id BIGSERIAL PRIMARY KEY,username TEXT NOT NULL,message TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT NOW())`);
  await pool.query(`CREATE TABLE IF NOT EXISTS baucua_wallets(player_id BIGINT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,balance BIGINT NOT NULL DEFAULT 1000 CHECK(balance>=0),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
  await pool.query(`CREATE TABLE IF NOT EXISTS app_migrations(key TEXT PRIMARY KEY,applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+ if(process.env.MILITARY_MODE==='true'){
+  const reset=await pool.query("INSERT INTO app_migrations(key) VALUES('military_accounts_reset_first_owner_v1') ON CONFLICT(key) DO NOTHING RETURNING key");
+  if(reset.rowCount){
+   const restricted=await pool.query("SELECT DISTINCT conrelid::regclass::text AS table_name FROM pg_constraint WHERE contype='f' AND confrelid='players'::regclass AND confdeltype IN ('a','r')");
+   for(const row of restricted.rows) await pool.query('DELETE FROM '+row.table_name.split('.').map(x=>'"'+x.replace(/"/g,'""')+'"').join('.'));
+   await pool.query('DELETE FROM players');
+   console.log('MILITARY_ACCOUNT_RESET_COMPLETED');
+  }
+ }
  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS bank_interest_updated_at TIMESTAMPTZ`);
  await pool.query(`UPDATE players SET bank_interest_updated_at=NOW() WHERE bank_interest_updated_at IS NULL`);
  await pool.query(`CREATE TABLE IF NOT EXISTS bank_transactions(id BIGSERIAL PRIMARY KEY,player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,type VARCHAR(16) NOT NULL CHECK(type IN ('deposit','withdraw','interest')),amount BIGINT NOT NULL CHECK(amount>0),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
@@ -196,6 +205,7 @@ async function init(){
  const botFirst=['Nguyễn','Trần','Lê','Phạm','Võ','Đặng','Bùi','Hoàng','Đỗ','Vũ','Ngô','Dương','Phan','Mai','Cao','Đinh','Hồ','Lý','Tạ','Chu'];
  const botMiddle=['Minh','Gia','Hoàng','Tuấn','Đức','Quốc','Thanh','Ngọc','Khánh','Phương','Bảo','Nhật','Anh','Thành','Hải','Thùy','Quang','Trọng','Kim','Xuân'];
  const botLast=['Khang','Bảo','Nam','Kiệt','Anh','Huy','Tùng','Mai','Linh','Hân','Đạt','Ngọc','Long','Châu','Dương','Phúc','Thảo','Vy','Quân','Trang'];
+ if(process.env.MILITARY_MODE!=='true'){
  for(let i=1;i<=100;i++){
   const n=String(i).padStart(3,'0'),u='kingbot'+n,e='bot'+n+'@bots.tycoonverse.local';
   const displayName=[botFirst[(i-1)%botFirst.length],botMiddle[(i*7)%botMiddle.length],botLast[(i*11)%botLast.length]].join(' ');
@@ -207,6 +217,7 @@ async function init(){
   await pool.query("INSERT INTO poker_wallets(player_id,balance) VALUES($1,100000) ON CONFLICT(player_id) DO NOTHING",[bot.id]);
   await pool.query("INSERT INTO rooster_wallets(player_id,balance) VALUES($1,100000) ON CONFLICT(player_id) DO NOTHING",[bot.id]);
   await pool.query("INSERT INTO bot_accounts(player_id) VALUES($1) ON CONFLICT(player_id) DO NOTHING",[bot.id]);
+ }
  }
  const botGrant=await pool.query("INSERT INTO app_migrations(key) VALUES('bot_initial_vnd_1b_v1') ON CONFLICT(key) DO NOTHING RETURNING key");
  if(botGrant.rowCount)await pool.query("UPDATE players SET balance=1000000000 WHERE is_bot=TRUE");
@@ -348,15 +359,16 @@ app.post('/api/register',async(req,res)=>{
   const duplicate=await client.query('SELECT 1 FROM players WHERE LOWER(username)=LOWER($1) OR LOWER(email)=LOWER($2) LIMIT 1',[username,email]);
   if(duplicate.rowCount){const err=new Error('Tên tài khoản hoặc email đã được sử dụng. Hãy chọn thông tin khác.');err.code='23505';throw err;}
   const count=await client.query('SELECT COUNT(*)::int AS n FROM players');
-  const role=count.rows[0].n===0?'owner':'player';
+  const firstAccount=Number(count.rows[0].n)===0;
+  const role=firstAccount?'owner':'player';
   const hash=await bcrypt.hash(password,10);
-  const q=await client.query('INSERT INTO players(username,email,password_hash,role) VALUES($1,$2,$3,$4) RETURNING id,username,email,role,balance::text AS balance,bank_balance::text AS bank_balance,diamonds,locked',[username,email,hash,role]);
+  const q=await client.query('INSERT INTO players(username,email,password_hash,role,display_name) VALUES($1,$2,$3,$4,$5) RETURNING id,username,email,role,balance::text AS balance,bank_balance::text AS bank_balance,diamonds,locked',[username,email,hash,role,firstAccount?'Đại Tướng':null]);
   await client.query('INSERT INTO baucua_wallets(player_id) VALUES($1) ON CONFLICT(player_id) DO NOTHING',[q.rows[0].id]);
   await client.query('INSERT INTO poker_wallets(player_id) VALUES($1) ON CONFLICT(player_id) DO NOTHING',[q.rows[0].id]);
   await client.query('INSERT INTO rooster_wallets(player_id) VALUES($1) ON CONFLICT(player_id) DO NOTHING',[q.rows[0].id]);
   await client.query('INSERT INTO fishing_accounts(player_id) VALUES($1) ON CONFLICT(player_id) DO NOTHING',[q.rows[0].id]);
   await client.query('INSERT INTO gold_wallets(player_id) VALUES($1) ON CONFLICT(player_id) DO NOTHING',[q.rows[0].id]);
-  if(username==='bubu')await client.query("INSERT INTO military_game_profiles(player_id,display_name,branch,unit_name,game_rank) VALUES($1,$2,'Lục quân','Trung tâm Huấn luyện','Đại Tướng') ON CONFLICT(player_id) DO UPDATE SET game_rank='Đại Tướng'",[q.rows[0].id,username]);
+  if(process.env.MILITARY_MODE==='true')await client.query("INSERT INTO military_game_profiles(player_id,display_name,branch,unit_name,game_rank) VALUES($1,$2,'Lục quân',$3,$4) ON CONFLICT(player_id) DO UPDATE SET display_name=EXCLUDED.display_name,branch=EXCLUDED.branch,unit_name=EXCLUDED.unit_name,game_rank=EXCLUDED.game_rank",[q.rows[0].id,firstAccount?'Đại Tướng':username,firstAccount?'Tổng hành dinh':'Trung tâm Huấn luyện',firstAccount?'Đại Tướng':'Binh nhì (mô phỏng)']);
   await client.query('COMMIT');
   const p=q.rows[0];
   return res.status(201).json({token:tokenFor(p),user:p,firstADMIN:role==='owner'});
