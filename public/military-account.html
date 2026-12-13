@@ -20,4 +20,4 @@ function showProfile(d){const p=d.profile;$('formCard').classList.add('hidden');
 async function load(){if(!token){$('msg').textContent='Bạn cần đăng nhập tài khoản Tycoonverse tại sảnh chính trước.';$('createBtn').disabled=true;return;}try{const d=await api('/api/military/profile');if(d.profile)showProfile(d);}catch(e){$('msg').textContent=e.message;}}
 async function createProfile(){const b=$('createBtn');b.disabled=true;$('msg').textContent='Đang tạo hồ sơ...';try{const d=await api('/api/military/profile',{method:'POST',body:JSON.stringify({displayName:$('displayName').value,branch:$('branch').value,unitName:$('unit').value})});showProfile(d);}catch(e){$('msg').textContent=e.message;b.disabled=false;}}
 load();
-</script></body></html>
+</script><a id="military-login-shortcut" href="/" aria-label="Đăng nhập game chính" style="position:fixed;right:14px;bottom:18px;z-index:9999;display:inline-flex;align-items:center;gap:7px;background:#b91c1c;color:#fff;border:2px solid #fecaca;border-radius:999px;padding:13px 18px;font:900 14px system-ui,Arial;text-decoration:none;box-shadow:0 5px 20px #000b">🔐 ĐĂNG NHẬP GAME</a></body></html>
