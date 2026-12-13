@@ -17,7 +17,7 @@ function applyPlay(r,p,cards){let combo=classify(cards);if(!combo||!cards.every(
 function applyPass(r,p){if(!r.table)return false;r.passes++;advance(r);if(r.passes>=r.players.length-1){r.turn=r.lead;r.passes=0;r.table=null;}broadcast(r);botStep(r);return true;}
 function start(r){if(r.started)return;let d=deck();r.players.forEach(p=>{p.hand=d.splice(0,13).sort((a,b)=>a.v-b.v);});r.started=true;r.finished=false;r.turn=r.players.findIndex(p=>!p.bot);if(r.turn<0)r.turn=0;r.table=null;r.passes=0;r.lead=r.turn;broadcast(r);io.to(r.id).emit('systemMessage','Ván Tiến lên bắt đầu! Mỗi người được chia 13 lá.');botStep(r);}
 function leave(socket){let id=socket.data.room;if(!id)return;let r=rooms.get(id);if(r){r.players=r.players.filter(p=>p.id!==socket.id);if(!r.players.length)rooms.delete(id);else{if(r.started){r.started=false;r.players.forEach(p=>p.hand=[]);io.to(r.id).emit('systemMessage','Người chơi rời bàn, ván đã dừng.');}emitRoom(r);}}socket.leave(id);socket.data.room=null;}
-io.on('connection,socket=>{});
+
 io.on('connection',socket=>{
  socket.on('identify',n=>{socket.data.name=safeName(n);socket.emit('identified',socket.data.name);});
  socket.on('createRoom',data=>{leave(socket);let id=crypto.randomBytes(3).toString('hex').toUpperCase(),r={id,name:String(data?.name||'Phòng bài').slice(0,28),game:String(data?.game||'Tiến lên miền Nam'),max:4,players:[],started:false,finished:false,table:null,turn:0,passes:0,lead:0};rooms.set(id,r);r.players.push({id:socket.id,name:safeName(socket.data.name),bot:false,hand:[]});socket.data.room=id;socket.join(id);socket.emit('roomJoined',view(r));emitRoom(r);});
