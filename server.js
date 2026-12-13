@@ -314,7 +314,9 @@ async function init(){
   await pool.query('DROP TRIGGER IF EXISTS tv_daily_big_win ON "'+table+'"');
   await pool.query('CREATE TRIGGER tv_daily_big_win AFTER INSERT OR UPDATE ON "'+table+'" FOR EACH ROW EXECUTE FUNCTION tv_announce_daily_big_win()');
  }
-
+ await pool.query(`CREATE TABLE IF NOT EXISTS player_transfers(id BIGSERIAL PRIMARY KEY,sender_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,recipient_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,amount BIGINT NOT NULL CHECK(amount>0),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),CHECK(sender_id<>recipient_id))`);
+ await pool.query('CREATE INDEX IF NOT EXISTS player_transfers_sender_idx ON player_transfers(sender_id,id DESC)');
+ await pool.query('CREATE INDEX IF NOT EXISTS player_transfers_recipient_idx ON player_transfers(recipient_id,id DESC)');
 }
 function tokenFor(p){return jwt.sign({id:p.id,username:p.username,role:p.role},JWT_SECRET,{expiresIn:'30d'});}
 async function grantHouseIncome(playerId){const c=await pool.connect();try{await c.query('BEGIN');let total=0n;for(const [table,rate] of [['neighborhood_plots',100000000n],['elite_plots',1000000000n]]){const q=await c.query(`SELECT plot,income_paid_until,FLOOR(EXTRACT(EPOCH FROM (NOW()-income_paid_until))/60)::bigint AS minutes FROM ${table} WHERE owner_id=$1 AND house=TRUE AND income_paid_until IS NOT NULL AND income_paid_until<=NOW()-INTERVAL '1 minute' FOR UPDATE`,[playerId]);for(const row of q.rows){const mins=BigInt(row.minutes||0);if(mins>0n){total+=mins*rate;await c.query(`UPDATE ${table} SET income_paid_until=income_paid_until+($1::text||' minutes')::interval WHERE plot=$2`,[mins.toString(),row.plot]);}}}if(total>0n){const p=await c.query('SELECT balance FROM players WHERE id=$1 FOR UPDATE',[playerId]);if(p.rowCount){const current=BigInt(p.rows[0].balance),max=9223372036854775807n,credited=total>max-current?max-current:total;if(credited>0n)await c.query('UPDATE players SET balance=balance+$1::bigint WHERE id=$2',[credited.toString(),playerId]);}}await c.query('COMMIT');}catch(e){await c.query('ROLLBACK');console.error('HOUSE_INCOME_ERROR',e);}finally{c.release();}}
@@ -491,6 +493,28 @@ async function accrueBankInterest(client,playerId){
  if(days>0n){const before=BigInt(q.rows[0].balance);const after=before===0n?0n:BigInt((await client.query("SELECT LEAST(9223372036854775807::numeric,FLOOR($1::numeric*POWER(1.01::numeric,$2::numeric)))::text AS value",[before.toString(),days.toString()])).rows[0].value);interest=after-before;await client.query("UPDATE players SET bank_balance=$1::bigint,bank_interest_updated_at=bank_interest_updated_at+($2::text||' days')::interval WHERE id=$3",[after.toString(),days.toString(),playerId]);if(interest>0n)await client.query("INSERT INTO bank_transactions(player_id,type,amount) VALUES($1,'interest',$2)",[playerId,interest.toString()]);}
  const fresh=await client.query('SELECT bank_balance::text AS balance,bank_interest_updated_at FROM players WHERE id=$1',[playerId]);return {balance:fresh.rows[0].balance,interestAdded:interest.toString(),updatedAt:fresh.rows[0].bank_interest_updated_at};
 }
+app.post('/api/player/transfer',auth,async(req,res)=>{
+ const username=String(req.body?.username||'').trim(),raw=String(req.body?.amount??'').trim();
+ if(!username)return res.status(400).json({error:'Hãy nhập tên tài khoản nhận.'});
+ if(!/^\d+$/.test(raw))return res.status(400).json({error:'Số tiền không hợp lệ.'});
+ let amount;try{amount=BigInt(raw);}catch(_){return res.status(400).json({error:'Số tiền không hợp lệ.'});}
+ const max=100000000000000n;if(amount<1n||amount>max)return res.status(400).json({error:'Mỗi lần chuyển từ 1 VND đến 100.000 tỷ VND.'});
+ const c=await pool.connect();try{await c.query('BEGIN');
+ const target=await c.query("SELECT id,username FROM players WHERE LOWER(username)=LOWER($1) AND locked=FALSE",[username]);
+ if(!target.rowCount)throw Error('Không tìm thấy tài khoản nhận hoặc tài khoản đã bị khóa.');
+ const recipientId=Number(target.rows[0].id);if(recipientId===Number(req.user.id))throw Error('Không thể chuyển tiền cho chính mình.');
+ const ids=[Number(req.user.id),recipientId].sort((a,b)=>a-b);
+ const locked=await c.query('SELECT id,balance::text AS balance FROM players WHERE id=ANY($1::bigint[]) ORDER BY id FOR UPDATE',[ids]);
+ const sender=locked.rows.find(x=>Number(x.id)===Number(req.user.id));const recipient=locked.rows.find(x=>Number(x.id)===recipientId);
+ if(!sender||!recipient)throw Error('Tài khoản không còn khả dụng.');if(BigInt(sender.balance)<amount)throw Error('Số dư ví không đủ để chuyển khoản.');
+ await c.query('UPDATE players SET balance=balance-$1::bigint WHERE id=$2',[raw,req.user.id]);
+ await c.query('UPDATE players SET balance=balance+$1::bigint WHERE id=$2',[raw,recipientId]);
+ await c.query('INSERT INTO player_transfers(sender_id,recipient_id,amount) VALUES($1,$2,$3)',[req.user.id,recipientId,raw]);
+ await c.query('COMMIT');const fresh=await pool.query('SELECT balance::text AS balance FROM players WHERE id=$1',[req.user.id]);
+ res.json({ok:true,recipient:target.rows[0].username,amount:raw,balance:fresh.rows[0].balance});
+ }catch(e){await c.query('ROLLBACK');res.status(400).json({error:e.message||'Không thể chuyển khoản.'});}finally{c.release();}
+});
+app.get('/api/player/transfers',auth,async(req,res)=>{try{const q=await pool.query("SELECT t.id,t.amount::text AS amount,t.created_at,CASE WHEN t.sender_id=$1 THEN 'out' ELSE 'in' END AS direction,CASE WHEN t.sender_id=$1 THEN r.username ELSE s.username END AS other_username FROM player_transfers t JOIN players s ON s.id=t.sender_id JOIN players r ON r.id=t.recipient_id WHERE t.sender_id=$1 OR t.recipient_id=$1 ORDER BY t.id DESC LIMIT 20",[req.user.id]);res.json({history:q.rows});}catch(e){console.error('PLAYER_TRANSFER_HISTORY_ERROR',e);res.status(500).json({error:'Không tải được lịch sử chuyển khoản.'});}});
 app.get('/api/bank/state',auth,async(req,res)=>{const c=await pool.connect();try{await c.query('BEGIN');const a=await accrueBankInterest(c,req.user.id);const hist=await c.query("SELECT type,amount::text AS amount,created_at FROM bank_transactions WHERE player_id=$1 ORDER BY id DESC LIMIT 10",[req.user.id]);await c.query('COMMIT');const u=await pool.query('SELECT id,username,email,role,balance::text AS balance,bank_balance::text AS bank_balance,diamonds,locked FROM players WHERE id=$1',[req.user.id]);res.json({user:u.rows[0],bankBalance:a.balance,interestAdded:a.interestAdded,updatedAt:a.updatedAt,ratePerDay:1,history:hist.rows});}catch(e){await c.query('ROLLBACK');console.error('BANK_STATE_ERROR',e);res.status(500).json({error:'Không tải được sổ tiết kiệm'});}finally{c.release();}});
 const WORK_JOBS={delivery:{name:'Nhân viên giao hàng',reward:25000},service:{name:'Nhân viên phục vụ',reward:35000},technician:{name:'Kỹ thuật viên',reward:50000}};
 const WORK_DURATION_SECONDS=60,WORK_COOLDOWN_SECONDS=300;
