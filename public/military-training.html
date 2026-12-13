@@ -29,5 +29,5 @@ const quiz=[{q:'Khi gặp người bất tỉnh nhưng vẫn thở bình thườ
 function startFirstAid(){firstAt=0;firstScore=0;show('⛑️ Kiến thức sơ cứu','Chọn đáp án đúng cho 5 câu hỏi. Nội dung chỉ mang tính giáo dục cơ bản.', '<div id="quiz"></div>');renderQuiz();}
 function renderQuiz(){if(firstAt>=quiz.length){$('arena').innerHTML='<div class="big">Đúng '+firstScore+'/5</div><p class="muted">Bài kiểm tra đã hoàn tất.</p>';finish('firstaid',firstScore*20);return;}const q=quiz[firstAt];$('quiz').innerHTML='<h3>Câu '+(firstAt+1)+'/5: '+q.q+'</h3><div class="choices">'+q.a.map((a,i)=>'<button onclick="answerQuiz('+i+')">'+esc(a)+'</button>').join('')+'</div>';}
 function answerQuiz(n){if(n===quiz[firstAt].c)firstScore++;firstAt++;renderQuiz();}
-refresh();
+refresh();setInterval(refresh,60000);
 </script></body></html>
