@@ -23,7 +23,7 @@ jobs:
           import re
           import subprocess
           html = Path("public/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script(?:\\s[^>]*)?>(.*?)</script>", html, re.I | re.S)
+          scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", html, re.I | re.S)
           if not scripts:
               raise SystemExit("No inline script found in public/index.html")
           for index, script in enumerate(scripts, 1):
