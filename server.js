@@ -33,6 +33,12 @@ async function init(){
  bank_balance BIGINT NOT NULL DEFAULT 0, diamonds INT NOT NULL DEFAULT 20, locked BOOLEAN NOT NULL DEFAULT FALSE,
  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS web_content_admin BOOLEAN NOT NULL DEFAULT FALSE`);
+ await pool.query(`CREATE TABLE IF NOT EXISTS business_game_saves(
+  player_id BIGINT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+  state JSONB NOT NULL DEFAULT '{}'::jsonb,
+  revision BIGINT NOT NULL DEFAULT 1,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+ )`);
  await pool.query(`CREATE TABLE IF NOT EXISTS vip_accounts(player_id BIGINT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,total_spent BIGINT NOT NULL DEFAULT 0,level INT NOT NULL DEFAULT 0,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
  await pool.query(`ALTER TABLE vip_accounts ADD COLUMN IF NOT EXISTS eligible_spent BIGINT NOT NULL DEFAULT 0`);
  await pool.query(`ALTER TABLE vip_accounts ADD COLUMN IF NOT EXISTS wager_spent BIGINT NOT NULL DEFAULT 0`);
@@ -800,6 +806,32 @@ io.on('connection',async socket=>{socket.join('global-chat');const initialGuild=
  socket.on('wuxia:guild:history',async(_d,ack)=>{try{if(!socket.data.wuxiaGuildId)throw new Error('Bạn chưa gia nhập bang.');const q=await pool.query('SELECT display_name,message,created_at FROM wuxia_guild_messages WHERE guild_id=$1 ORDER BY id DESC LIMIT 40',[socket.data.wuxiaGuildId]);if(typeof ack==='function')ack({ok:true,items:q.rows.reverse()});}catch(e){if(typeof ack==='function')ack({ok:false,error:e.message||'Không tải được chat bang.'});}});
  socket.on('wuxia:guild:send',async(raw,ack)=>{try{if(!socket.data.wuxiaGuildId)throw new Error('Bạn chưa gia nhập bang.');const message=String(raw?.message||'').trim().slice(0,240);if(!message)throw new Error('Tin nhắn trống.');const q=await pool.query('INSERT INTO wuxia_guild_messages(guild_id,player_id,display_name,message) VALUES($1,$2,$3,$4) RETURNING created_at',[socket.data.wuxiaGuildId,socket.user.id,socket.user.displayName||socket.user.username,message]);const item={display_name:socket.user.displayName||socket.user.username,message,created_at:q.rows[0].created_at};io.to('wuxia-guild:'+socket.data.wuxiaGuildId).emit('wuxia:guild:message',item);if(typeof ack==='function')ack({ok:true});}catch(e){if(typeof ack==='function')ack({ok:false,error:e.message||'Không gửi được tin nhắn.'});}});
 socket.on('disconnect',()=>{sockets.delete(socket.id);getPresence().then(p=>io.emit('presence',p)).catch(e=>console.error('PRESENCE_BROADCAST_ERROR',e));});});
+
+ // Business simulator API: persistent per-account saves on PostgreSQL.
+ app.get('/api/business/health',async(_req,res)=>{
+  try{const q=await pool.query('SELECT NOW() AS database_time');res.set('Cache-Control','no-store');res.json({ok:true,service:'business-game-api',database:'connected',databaseTime:q.rows[0].database_time});}
+  catch(e){console.error('BUSINESS_HEALTH_ERROR',e.message);res.status(503).json({ok:false,service:'business-game-api',database:'unavailable'});}
+ });
+ app.get('/api/business/save',auth,async(req,res)=>{
+  try{
+   const q=await pool.query('SELECT state,revision,updated_at FROM business_game_saves WHERE player_id=$1',[req.user.id]);
+   res.set('Cache-Control','no-store');
+   res.json({ok:true,state:q.rows[0]?.state||null,revision:Number(q.rows[0]?.revision||0),updatedAt:q.rows[0]?.updated_at||null});
+  }catch(e){console.error('BUSINESS_SAVE_READ_ERROR',e.message);res.status(500).json({error:'Không tải được dữ liệu doanh nghiệp.'});}
+ });
+ app.put('/api/business/save',auth,async(req,res)=>{
+  try{
+   const state=req.body?.state;
+   if(!state||typeof state!=='object'||Array.isArray(state))return res.status(400).json({error:'Dữ liệu trò chơi không hợp lệ.'});
+   const serialized=JSON.stringify(state);
+   if(Buffer.byteLength(serialized,'utf8')>200*1024)return res.status(413).json({error:'Dữ liệu lưu vượt quá 200 KB.'});
+   const q=await pool.query(`INSERT INTO business_game_saves(player_id,state,revision,updated_at)
+    VALUES($1,$2::jsonb,1,NOW())
+    ON CONFLICT(player_id) DO UPDATE SET state=EXCLUDED.state,revision=business_game_saves.revision+1,updated_at=NOW()
+    RETURNING revision,updated_at`,[req.user.id,serialized]);
+   res.json({ok:true,revision:Number(q.rows[0].revision),updatedAt:q.rows[0].updated_at});
+  }catch(e){console.error('BUSINESS_SAVE_WRITE_ERROR',e.message);res.status(500).json({error:'Không lưu được dữ liệu doanh nghiệp.'});}
+ });
 app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
 app.use((err,req,res,next)=>{
  if(res.headersSent)return next(err);
