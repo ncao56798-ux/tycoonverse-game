@@ -812,6 +812,7 @@ socket.on('disconnect',()=>{sockets.delete(socket.id);getPresence().then(p=>io.e
   try{const q=await pool.query('SELECT NOW() AS database_time');res.set('Cache-Control','no-store');res.json({ok:true,service:'business-game-api',database:'connected',databaseTime:q.rows[0].database_time});}
   catch(e){console.error('BUSINESS_HEALTH_ERROR',e.message);res.status(503).json({ok:false,service:'business-game-api',database:'unavailable'});}
  });
+ app.get('/api/business/me',auth,async(req,res)=>{res.set('Cache-Control','no-store');res.json({user:{id:req.user.id,username:req.user.username,display_name:req.user.display_name,email:req.user.email,role:req.user.role}});});
  app.get('/api/business/save',auth,async(req,res)=>{
   try{
    const q=await pool.query('SELECT state,revision,updated_at FROM business_game_saves WHERE player_id=$1',[req.user.id]);
