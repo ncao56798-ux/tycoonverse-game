@@ -27,21 +27,56 @@ if(process.env.MILITARY_MODE==='true'){
 }
 app.use(express.static(path.join(__dirname,'public')));
 async function init(){
+ // Isolate simulator persistence; player identities stay shared for this backwards-compatible phase.
+ await pool.query('CREATE SCHEMA IF NOT EXISTS business_game');
+ await pool.query(`DO $business_schema$
+ BEGIN
+  IF to_regclass('business_game.business_game_saves') IS NULL AND to_regclass('public.business_game_saves') IS NOT NULL THEN ALTER TABLE public.business_game_saves SET SCHEMA business_game; END IF;
+  IF to_regclass('business_game.business_game_bots') IS NULL AND to_regclass('public.business_game_bots') IS NOT NULL THEN ALTER TABLE public.business_game_bots SET SCHEMA business_game; END IF;
+ END $business_schemaconst express=require('express');
+const http=require('http');
+const {Server}=require('socket.io');
+const {Pool}=require('pg');
+const bcrypt=require('bcryptjs');
+const jwt=require('jsonwebtoken');
+const path=require('path');
+const crypto=require('crypto');
+const app=express(), server=http.createServer(app), io=new Server(server);
+app.disable('x-powered-by');
+app.use((req,res,next)=>{
+ res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('X-Frame-Options','DENY');
+ res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+ res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+ next();
+});
+const publicSupportRate=new Map();
+const PORT=process.env.PORT||10000;
+const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?{rejectUnauthorized:false}:false,max:15,connectionTimeoutMillis:10000,idleTimeoutMillis:30000});
+const JWT_SECRET=process.env.JWT_SECRET;
+if(!JWT_SECRET)throw new Error('JWT_SECRET is required; configure it in the Render environment before starting the service.');
+app.use(express.json({limit:'1mb'}));
+if(process.env.MILITARY_MODE==='true'){
+ app.get('/',(_req,res)=>res.sendFile(path.join(__dirname,'public','military-login.html')));
+ app.get('/index.html',(_req,res)=>res.sendFile(path.join(__dirname,'public','military-login.html')));
+}
+app.use(express.static(path.join(__dirname,'public')));
+);
  await pool.query(`CREATE TABLE IF NOT EXISTS players(
  id BIGSERIAL PRIMARY KEY, username VARCHAR(24) UNIQUE NOT NULL, email VARCHAR(160) UNIQUE NOT NULL,
  password_hash TEXT NOT NULL, role VARCHAR(12) NOT NULL DEFAULT 'player', balance BIGINT NOT NULL DEFAULT 50000000,
  bank_balance BIGINT NOT NULL DEFAULT 0, diamonds INT NOT NULL DEFAULT 20, locked BOOLEAN NOT NULL DEFAULT FALSE,
  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS web_content_admin BOOLEAN NOT NULL DEFAULT FALSE`);
- await pool.query(`CREATE TABLE IF NOT EXISTS business_game_saves(
+ await pool.query(`CREATE TABLE IF NOT EXISTS business_game.business_game_saves(
   player_id BIGINT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
   state JSONB NOT NULL DEFAULT '{}'::jsonb,
   revision BIGINT NOT NULL DEFAULT 1,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
  )`);
- await pool.query(`CREATE TABLE IF NOT EXISTS business_game_bots( id BIGSERIAL PRIMARY KEY, bot_key VARCHAR(40) UNIQUE NOT NULL, company VARCHAR(80) NOT NULL, strategy VARCHAR(24) NOT NULL, state JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW() )`);
+ await pool.query(`CREATE TABLE IF NOT EXISTS business_game.business_game_bots( id BIGSERIAL PRIMARY KEY, bot_key VARCHAR(40) UNIQUE NOT NULL, company VARCHAR(80) NOT NULL, strategy VARCHAR(24) NOT NULL, state JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW() )`);
  const botSeeds=[['minh-phat','Minh Phát Group','growth',7200000,3,1,18],['sao-viet','Sao Việt Holdings','balanced',9800000,4,1,24],['tan-tien','Tân Tiến Company','innovation',5600000,2,0,13],['dai-nam','Đại Nam Trading','aggressive',11500000,5,2,28],['an-khang','An Khang Corporation','balanced',8400000,4,1,21],['thinh-vuong','Thịnh Vượng Co.','growth',6300000,3,0,16],['viet-long','Việt Long Industries','industrial',14300000,7,2,32],['hoang-gia','Hoàng Gia Enterprises','aggressive',10200000,5,1,26],['green-life','Green Life Solutions','innovation',4900000,2,0,12],['toan-cau','Toàn Cầu Logistics','industrial',12700000,6,2,29],['dong-a','Đông Á Technology','innovation',9100000,4,1,23],['phu-quy','Phú Quý Holdings','balanced',7600000,3,1,19]];
- for(const [key,company,strategy,cash,staffCount,branches,rep] of botSeeds){const state={cash,bank:Math.floor(cash*.18),office:1+Math.floor(staffCount/3),staffCount,sectorValue:staffCount*350000,branches,rep,totalRev:cash*1.8,totalExp:cash*.55,day:1};await pool.query(`INSERT INTO business_game_bots(bot_key,company,strategy,state) VALUES($1,$2,$3,$4::jsonb) ON CONFLICT(bot_key) DO NOTHING`,[key,company,strategy,JSON.stringify(state)]);}
+ for(const [key,company,strategy,cash,staffCount,branches,rep] of botSeeds){const state={cash,bank:Math.floor(cash*.18),office:1+Math.floor(staffCount/3),staffCount,sectorValue:staffCount*350000,branches,rep,totalRev:cash*1.8,totalExp:cash*.55,day:1};await pool.query(`INSERT INTO business_game.business_game_bots(bot_key,company,strategy,state) VALUES($1,$2,$3,$4::jsonb) ON CONFLICT(bot_key) DO NOTHING`,[key,company,strategy,JSON.stringify(state)]);}
 
  await pool.query(`CREATE TABLE IF NOT EXISTS vip_accounts(player_id BIGINT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,total_spent BIGINT NOT NULL DEFAULT 0,level INT NOT NULL DEFAULT 0,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
  await pool.query(`ALTER TABLE vip_accounts ADD COLUMN IF NOT EXISTS eligible_spent BIGINT NOT NULL DEFAULT 0`);
@@ -819,7 +854,7 @@ socket.on('disconnect',()=>{sockets.delete(socket.id);getPresence().then(p=>io.e
  app.get('/api/business/me',auth,async(req,res)=>{res.set('Cache-Control','no-store');res.json({user:{id:req.user.id,username:req.user.username,display_name:req.user.display_name,email:req.user.email,role:req.user.role}});});
  app.get('/api/business/save',auth,async(req,res)=>{
   try{
-   const q=await pool.query('SELECT state,revision,updated_at FROM business_game_saves WHERE player_id=$1',[req.user.id]);
+   const q=await pool.query('SELECT state,revision,updated_at FROM business_game.business_game_saves WHERE player_id=$1',[req.user.id]);
    res.set('Cache-Control','no-store');
    res.json({ok:true,state:q.rows[0]?.state||null,revision:Number(q.rows[0]?.revision||0),updatedAt:q.rows[0]?.updated_at||null});
   }catch(e){console.error('BUSINESS_SAVE_READ_ERROR',e.message);res.status(500).json({error:'Không tải được dữ liệu doanh nghiệp.'});}
@@ -830,17 +865,17 @@ socket.on('disconnect',()=>{sockets.delete(socket.id);getPresence().then(p=>io.e
    if(!state||typeof state!=='object'||Array.isArray(state))return res.status(400).json({error:'Dữ liệu trò chơi không hợp lệ.'});
    const serialized=JSON.stringify(state);
    if(Buffer.byteLength(serialized,'utf8')>200*1024)return res.status(413).json({error:'Dữ liệu lưu vượt quá 200 KB.'});
-   const q=await pool.query(`INSERT INTO business_game_saves(player_id,state,revision,updated_at)
+   const q=await pool.query(`INSERT INTO business_game.business_game_saves(player_id,state,revision,updated_at)
     VALUES($1,$2::jsonb,1,NOW())
-    ON CONFLICT(player_id) DO UPDATE SET state=EXCLUDED.state,revision=business_game_saves.revision+1,updated_at=NOW()
+    ON CONFLICT(player_id) DO UPDATE SET state=EXCLUDED.state,revision=business_game.business_game_saves.revision+1,updated_at=NOW()
     RETURNING revision,updated_at`,[req.user.id,serialized]);
    res.json({ok:true,revision:Number(q.rows[0].revision),updatedAt:q.rows[0].updated_at});
   }catch(e){console.error('BUSINESS_SAVE_WRITE_ERROR',e.message);res.status(500).json({error:'Không lưu được dữ liệu doanh nghiệp.'});}
  });
 
  function businessRankValue(state){const x=state&&typeof state==='object'?state:{};const sectorCosts={retail:350000,tech:800000,food:500000,logistics:1100000};const sectors=Array.isArray(x.sectors)?x.sectors.reduce((a,id)=>a+(sectorCosts[id]||0),0):Number(x.sectorValue||0);return Math.max(0,Number(x.cash||0)+Number(x.bank||0)+Number(x.office||1)*950000+(Array.isArray(x.staff)?x.staff.length:Number(x.staffCount||0))*160000+sectors+(Array.isArray(x.branches)?x.branches.length:Number(x.branches||0))*1800000+Number(x.rep||0)*60000);}
- async function runBusinessBotCycle(){const q=await pool.query('SELECT id,company,strategy,state FROM business_game_bots');for(const row of q.rows){const x=row.state||{};const style={growth:1.18,balanced:1.0,innovation:1.12,aggressive:1.28,industrial:1.08}[row.strategy]||1;const revenue=Math.floor((190000+Number(x.staffCount||0)*92000+Number(x.sectorValue||0)*.045+Number(x.branches||0)*175000)*style);const expense=Math.floor(Number(x.staffCount||0)*57000+Number(x.branches||0)*82000+Number(x.office||1)*18000);const profit=revenue-expense;x.cash=Math.max(0,Number(x.cash||0)+profit);x.totalRev=Number(x.totalRev||0)+revenue;x.totalExp=Number(x.totalExp||0)+expense;x.day=Number(x.day||1)+1;if(Math.random()<.22&&x.cash>1800000){x.staffCount=Math.min(30,Number(x.staffCount||0)+1);x.cash-=350000;}if(Math.random()<.13&&x.cash>2600000){const investment=Math.floor(350000+Math.random()*650000);x.sectorValue=Number(x.sectorValue||0)+investment;x.cash-=investment;}if(Math.random()<.07&&x.cash>5500000){x.branches=Number(x.branches||0)+1;x.cash-=3500000;}if(Math.random()<.18)x.rep=Math.min(100,Number(x.rep||0)+1);await pool.query('UPDATE business_game_bots SET state=$1::jsonb,updated_at=NOW() WHERE id=$2',[JSON.stringify(x),row.id]);}}
- app.get('/api/business/leaderboard',async(_req,res)=>{try{const [players,bots]=await Promise.all([pool.query('SELECT p.username,s.state FROM players p JOIN business_game_saves s ON s.player_id=p.id'),pool.query('SELECT bot_key,company,strategy,state FROM business_game_bots')]);const rows=[];for(const p of players.rows){const x=p.state||{};rows.push({name:String(x.company||p.username).slice(0,80),owner:p.username,type:'player',worth:businessRankValue(x),revenue:Number(x.totalRev||0),profit:Number(x.totalRev||0)-Number(x.totalExp||0),reputation:Number(x.rep||0)});}for(const b of bots.rows){const x=b.state||{};rows.push({name:b.company,owner:'BOT',type:'bot',strategy:b.strategy,worth:businessRankValue(x),revenue:Number(x.totalRev||0),profit:Number(x.totalRev||0)-Number(x.totalExp||0),reputation:Number(x.rep||0)});}rows.sort((a,b)=>b.worth-a.worth);res.set('Cache-Control','no-store');res.json({ok:true,updatedAt:new Date().toISOString(),entries:rows.slice(0,50)});}catch(e){console.error('BUSINESS_LEADERBOARD_ERROR',e.message);res.status(500).json({error:'Không tải được bảng xếp hạng.'});}});
+ async function runBusinessBotCycle(){const q=await pool.query('SELECT id,company,strategy,state FROM business_game.business_game_bots');for(const row of q.rows){const x=row.state||{};const style={growth:1.18,balanced:1.0,innovation:1.12,aggressive:1.28,industrial:1.08}[row.strategy]||1;const revenue=Math.floor((190000+Number(x.staffCount||0)*92000+Number(x.sectorValue||0)*.045+Number(x.branches||0)*175000)*style);const expense=Math.floor(Number(x.staffCount||0)*57000+Number(x.branches||0)*82000+Number(x.office||1)*18000);const profit=revenue-expense;x.cash=Math.max(0,Number(x.cash||0)+profit);x.totalRev=Number(x.totalRev||0)+revenue;x.totalExp=Number(x.totalExp||0)+expense;x.day=Number(x.day||1)+1;if(Math.random()<.22&&x.cash>1800000){x.staffCount=Math.min(30,Number(x.staffCount||0)+1);x.cash-=350000;}if(Math.random()<.13&&x.cash>2600000){const investment=Math.floor(350000+Math.random()*650000);x.sectorValue=Number(x.sectorValue||0)+investment;x.cash-=investment;}if(Math.random()<.07&&x.cash>5500000){x.branches=Number(x.branches||0)+1;x.cash-=3500000;}if(Math.random()<.18)x.rep=Math.min(100,Number(x.rep||0)+1);await pool.query('UPDATE business_game.business_game_bots SET state=$1::jsonb,updated_at=NOW() WHERE id=$2',[JSON.stringify(x),row.id]);}}
+ app.get('/api/business/leaderboard',async(_req,res)=>{try{const [players,bots]=await Promise.all([pool.query('SELECT p.username,s.state FROM players p JOIN business_game_saves s ON s.player_id=p.id'),pool.query('SELECT bot_key,company,strategy,state FROM business_game.business_game_bots')]);const rows=[];for(const p of players.rows){const x=p.state||{};rows.push({name:String(x.company||p.username).slice(0,80),owner:p.username,type:'player',worth:businessRankValue(x),revenue:Number(x.totalRev||0),profit:Number(x.totalRev||0)-Number(x.totalExp||0),reputation:Number(x.rep||0)});}for(const b of bots.rows){const x=b.state||{};rows.push({name:b.company,owner:'BOT',type:'bot',strategy:b.strategy,worth:businessRankValue(x),revenue:Number(x.totalRev||0),profit:Number(x.totalRev||0)-Number(x.totalExp||0),reputation:Number(x.rep||0)});}rows.sort((a,b)=>b.worth-a.worth);res.set('Cache-Control','no-store');res.json({ok:true,updatedAt:new Date().toISOString(),entries:rows.slice(0,50)});}catch(e){console.error('BUSINESS_LEADERBOARD_ERROR',e.message);res.status(500).json({error:'Không tải được bảng xếp hạng.'});}});
 app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
 app.use((err,req,res,next)=>{
  if(res.headersSent)return next(err);
