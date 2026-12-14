@@ -523,7 +523,7 @@ setInterval(()=>{
  syncGuestProcedures();refreshLobby();
  if(!r.bookings.some(x=>x.status==='pending_approval'))generateGuestRequest();
  setInterval(()=>{syncGuestProcedures();if(Math.random()<.42)generateGuestRequest();},45000);
-
+})();
 
 /* Ocean View restaurant: independent ledger inside this beach game's resort save */
 (function(){
