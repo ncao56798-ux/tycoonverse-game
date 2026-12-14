@@ -245,6 +245,16 @@ body{background:#071d31;color:#f4f8fb;font-family:Inter,-apple-system,BlinkMacSy
 .guest-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.guest-actions button{border:0;border-radius:8px;padding:8px 10px;font-weight:900;font-size:11px;background:#28745b;color:white}.guest-actions button.reject{background:#f1e5e1;color:#934a3e}
 .guest-section-title{font-size:13px;font-weight:900;color:#315565;margin:12px 0 6px}
 @media(max-width:600px){.guest-request{grid-template-columns:1fr}.guest-actions{justify-content:flex-start}}
+</style><style>
+.restaurant-auto-panel{margin:14px 0;padding:15px;border:1px solid #4f8d9c;border-radius:14px;background:linear-gradient(135deg,#102f46,#17485a);color:#f3fbff}
+.restaurant-auto-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.restaurant-auto-head b{display:block;font-size:15px;letter-spacing:.4px}.restaurant-auto-head small{display:block;color:#b7d4df;margin-top:4px;font-size:11px}
+.restaurant-auto-pill{font-size:11px;font-weight:900;padding:7px 10px;border-radius:30px;background:#164d3e;color:#9df4c1;border:1px solid #3d9870}
+.restaurant-auto-pill.off{background:#573a35;color:#ffd1b9;border-color:#a76c55}
+.restaurant-auto-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:13px}
+.restaurant-auto-grid>div{padding:10px;border-radius:10px;background:#0b263b;border:1px solid #31576b}.restaurant-auto-grid small{display:block;color:#a9c8d8;font-size:10px}.restaurant-auto-grid b{display:block;font-size:21px;margin-top:4px}
+.restaurant-auto-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}.restaurant-auto-actions button{background:#f1cd83;color:#3e321f;border-radius:9px;padding:9px 13px;font-weight:850}.restaurant-auto-actions span{font-size:11px;color:#b9d3df}
+.restaurant-auto-log{margin-top:10px;padding:9px 11px;border-radius:9px;background:#0a263a;color:#c7e3ef;font-size:11px;line-height:1.7;max-height:86px;overflow:auto}
+@media(max-width:650px){.restaurant-auto-panel{padding:11px}.restaurant-auto-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.restaurant-auto-head b{font-size:13px}}
 </style></head><body><div class="game">
 <header class="topbar"><div class="brand">🏝️ THẾ GIỚI<br>BIỂN XANH</div><div class="profile"><div class="avatar">🧑🏻‍💼</div><div><b id="playerName">bubu</b><small>Lv. <span id="level">15</span> · <span id="xp">72%</span></small></div></div><div class="resource"><span>🪙</span><b id="coins">12.450.000.000</b> <span>＋</span></div><div class="resource"><span>💎</span><b id="gems">850.000</b> <span>＋</span></div><div class="resource"><span>⚡</span><b id="energy">120/120</b></div><div class="topactions"><button class="topicon" onclick="showPanel('event')"><strong>🎁</strong>Sự kiện</button><button class="topicon" onclick="showPanel('rank')"><strong>🏆</strong>BXH</button><button class="topicon" onclick="showPanel('mail')"><strong>✉️</strong>Hộp thư</button><button class="topicon" onclick="showPanel('settings')"><strong>⚙️</strong>Cài đặt</button></div></header>
 <div class="layout"><aside class="side"><nav class="nav" id="nav"><button class="active" data-tab="overview">🏠 Tổng quan</button><button data-tab="resort">🌴 Khu du lịch</button><button data-tab="resort_facilities">🏝️ Tiện ích resort</button><button data-tab="resort_ops">📋 Điều hành resort</button><button data-tab="vehicles">🛥️ Phương tiện</button><button data-tab="fishing">🐟 Câu cá</button><button data-tab="explore">🧭 Khám phá</button><button data-tab="missions">📋 Nhiệm vụ</button><button data-tab="staff">👥 Nhân viên</button><button data-tab="shop">🛒 Cửa hàng</button><button data-tab="bank">🏦 Ngân hàng</button><button data-tab="rank">🏆 Bảng xếp hạng</button><button data-tab="guild">🚩 Bang hội</button><button data-tab="help">❔ Trợ giúp</button></nav></aside>
@@ -316,6 +326,17 @@ body{background:#071d31;color:#f4f8fb;font-family:Inter,-apple-system,BlinkMacSy
   <div class="restaurant-stat"><small>👨‍🍳 ĐƠN ĐANG XỬ LÝ</small><b id="restActive">0</b></div>
   <div class="restaurant-stat"><small>💵 DOANH THU HÔM NAY</small><b id="restRevenue">0 đ</b></div>
   <div class="restaurant-stat"><small>⭐ ĐÁNH GIÁ NHÀ HÀNG</small><b id="restRating">4.8/5</b></div>
+ </div>
+ <div class="restaurant-auto-panel">
+  <div class="restaurant-auto-head"><div><b>🤖 HỆ THỐNG NHÀ HÀNG TỰ ĐỘNG</b><small>Khách NPC tự đến · nhân viên nhận bàn · bếp nấu · phục vụ · thu ngân thu tiền</small></div><span id="restAutoStatus" class="restaurant-auto-pill">● TỰ ĐỘNG ĐANG BẬT</span></div>
+  <div class="restaurant-auto-grid">
+   <div><small>🚶 KHÁCH TỰ ĐẾN</small><b id="restAutoGuests">0</b></div>
+   <div><small>🍳 MÓN ĐANG NẤU</small><b id="restAutoCooking">0</b></div>
+   <div><small>🧑‍🍽️ ĐANG PHỤC VỤ</small><b id="restAutoServing">0</b></div>
+   <div><small>🧾 HÓA ĐƠN TỰ THU</small><b id="restAutoPaid">0</b></div>
+  </div>
+  <div class="restaurant-auto-actions"><button id="restAutoToggle" onclick="restaurantToggleAuto()">⏸ Tạm dừng nhà hàng</button><span id="restAutoMessage">Nhà hàng đang tự tiếp nhận khách và xử lý đơn.</span></div>
+  <div class="restaurant-auto-log" id="restAutoLog">🌴 Nhà hàng đã sẵn sàng đón khách.</div>
  </div>
  <div class="restaurant-room">
   <div class="restaurant-room-title">KHU ĂN UỐNG · HƯỚNG NHÌN RA BIỂN · SƠ ĐỒ BÀN</div>
@@ -591,6 +612,89 @@ setInterval(()=>{
  render();
  setInterval(render,12000);
 })();
+
+/* Fully automated Ocean View restaurant operations */
+(function(){
+ const r=state.resort;
+ r.restaurant=Object.assign({orders:[],revenueToday:0,totalRevenue:0,served:0,rating:4.8,autoEnabled:true,autoGuests:0,autoPaid:0,autoLog:['🌴 Nhà hàng tự động đã khởi động.'],autoNextGuestAt:0},r.restaurant||{});
+ const d=r.restaurant;
+ const dishes=[
+  {key:'seafood',name:'Hải sản nướng tổng hợp',price:420000,icon:'🦐'},
+  {key:'lobster',name:'Tôm hùm phô mai',price:890000,icon:'🦞'},
+  {key:'fish',name:'Cá hấp xì dầu',price:360000,icon:'🐟'},
+  {key:'pho',name:'Phở bò đặc biệt',price:95000,icon:'🍜'},
+  {key:'rice',name:'Cơm chiên hải sản',price:185000,icon:'🍛'},
+  {key:'salad',name:'Salad nhiệt đới',price:125000,icon:'🥗'},
+  {key:'juice',name:'Nước ép trái cây',price:65000,icon:'🧃'},
+  {key:'coconut',name:'Dừa tươi',price:45000,icon:'🥥'}
+ ];
+ const fmt=n=>money(Math.round(n));
+ const log=m=>{d.autoLog.unshift(new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+' · '+m);d.autoLog=d.autoLog.slice(0,7);};
+ function activeOrders(){return d.orders.filter(x=>x.status!=='paid'&&x.status!=='cancelled');}
+ function autoRender(){
+  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+  const live=activeOrders();
+  set('restAutoGuests',d.autoGuests||0);
+  set('restAutoCooking',live.filter(x=>x.status==='new'||x.status==='cooking').length);
+  set('restAutoServing',live.filter(x=>x.status==='ready'||x.status==='served').length);
+  set('restAutoPaid',d.autoPaid||0);
+  const pill=document.getElementById('restAutoStatus'),btn=document.getElementById('restAutoToggle');
+  if(pill){pill.textContent=d.autoEnabled?'● TỰ ĐỘNG ĐANG BẬT':'● NHÀ HÀNG TẠM DỪNG';pill.classList.toggle('off',!d.autoEnabled);}
+  if(btn)btn.textContent=d.autoEnabled?'⏸ Tạm dừng nhà hàng':'▶ Mở lại nhà hàng';
+  set('restAutoMessage',d.autoEnabled?'Khách NPC tự đến, nhân viên phục vụ và thu ngân tự thu tiền.':'Đã tạm dừng khách mới; các đơn đang làm vẫn được hoàn tất.');
+  const box=document.getElementById('restAutoLog');if(box)box.innerHTML=d.autoLog.map(x=>'<div>'+x+'</div>').join('');
+ }
+ window.restaurantAutoRender=autoRender;
+ window.restaurantToggleAuto=function(){d.autoEnabled=!d.autoEnabled;log(d.autoEnabled?'▶ Quản lý mở lại nhà hàng.':'⏸ Quản lý tạm dừng nhận khách mới.');save();autoRender();toast(d.autoEnabled?'Nhà hàng tự động đã bật.':'Nhà hàng đã tạm dừng.');};
+ function spawnGuest(){
+  if(!d.autoEnabled)return;
+  const live=activeOrders();if(live.length>=8)return;
+  const occupied=new Set(live.map(x=>x.table));
+  const free=Array.from({length:8},(_,i)=>i+1).filter(n=>!occupied.has(n));
+  if(!free.length)return;
+  const stock=state.resort.facilities?.stock??100;
+  if(stock<3){log('📦 Thiếu nguyên liệu, tạm ngừng nhận khách mới.');return;}
+  const table=free[Math.floor(Math.random()*free.length)];
+  const item=dishes[Math.floor(Math.random()*dishes.length)];
+  const qty=1+Math.floor(Math.random()*3);
+  const names=['Gia Hân','Minh Khang','Bảo Ngọc','Hoàng Nam','Khánh Linh','Tuấn Anh','Hải Yến','Đức Minh','Phương Thảo','Quốc Bảo','Thanh Trúc','Anh Tú'];
+  const guest=names[Math.floor(Math.random()*names.length)];
+  const order={id:'AUTO'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),table,dish:item.key,guest,qty,itemName:item.name,unitPrice:item.price,total:item.price*qty,status:'new',statusText:'Nhân viên đã nhận bàn · chờ bếp',createdAt:Date.now(),auto:true,stepAt:Date.now()};
+  d.orders.push(order);if(d.orders.length>120)d.orders=d.orders.slice(-120);
+  d.autoGuests=(d.autoGuests||0)+1;
+  log('🚶 '+guest+' đến nhà hàng, nhận bàn '+String(table).padStart(2,'0')+' và gọi '+item.name+' × '+qty+'.');
+  save();autoRender();
+ }
+ function processKitchen(){
+  const now=Date.now();let changed=false;
+  activeOrders().filter(x=>x.auto).forEach(o=>{
+   const elapsed=now-(o.stepAt||o.createdAt||now);
+   if(o.status==='new'&&elapsed>=4500){
+    o.status='cooking';o.statusText='👨‍🍳 Bếp đang chế biến';o.stepAt=now;log('🔥 Bếp bắt đầu nấu đơn bàn '+o.table+'.');changed=true;
+   }else if(o.status==='cooking'&&elapsed>=10500){
+    o.status='ready';o.statusText='🔔 Món đã hoàn tất';o.stepAt=now;log('🔔 Món bàn '+o.table+' đã sẵn sàng, nhân viên đang mang ra.');changed=true;
+   }else if(o.status==='ready'&&elapsed>=4500){
+    o.status='served';o.statusText='🍽️ Nhân viên đã phục vụ';o.stepAt=now;log('🍽️ Đã phục vụ khách bàn '+o.table+'.');changed=true;
+   }else if(o.status==='served'&&elapsed>=8000){
+    o.status='paid';o.statusText='💳 Đã tự động thanh toán';o.paidAt=now;
+    d.revenueToday=(d.revenueToday||0)+o.total;d.totalRevenue=(d.totalRevenue||0)+o.total;d.served=(d.served||0)+o.qty;d.autoPaid=(d.autoPaid||0)+1;
+    state.coins+=o.total;r.totalRevenue=(r.totalRevenue||0)+o.total;r.revenueToday=(r.revenueToday||0)+o.total;
+    const f=r.facilities||(r.facilities={stock:100});f.stock=Math.max(0,(f.stock??100)-Math.max(0.15,o.qty*.12));
+    log('💰 Thu ngân tự thu '+fmt(o.total)+' đ từ bàn '+o.table+'.');changed=true;
+   }
+  });
+  if(changed){save();autoRender();}
+ }
+ function scheduleGuest(){
+  if(!d.autoEnabled)return;
+  const now=Date.now();
+  if(!d.autoNextGuestAt)d.autoNextGuestAt=now+5000;
+  if(now>=d.autoNextGuestAt){spawnGuest();d.autoNextGuestAt=now+18000+Math.floor(Math.random()*12000);save();}
+ }
+ autoRender();
+ setInterval(()=>{scheduleGuest();processKitchen();},2500);
+ setInterval(autoRender,7000);
+})(); 
 
 /* Expanded resort operations: pools, spa, marine activities, retail, transport, infrastructure */
 (function(){
