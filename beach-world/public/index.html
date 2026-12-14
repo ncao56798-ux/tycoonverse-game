@@ -179,7 +179,28 @@ body{background:#071d31;color:#f4f8fb;font-family:Inter,-apple-system,BlinkMacSy
 .booking-list{display:grid;gap:8px;margin-top:10px}.booking-row{display:grid;grid-template-columns:1.3fr 1fr 1fr auto;gap:8px;align-items:center;background:#fff;color:#24454e;border:1px solid #dcebec;border-radius:11px;padding:10px;font-size:12px}
 .booking-row small{display:block;color:#678087}.booking-row button{border:0;border-radius:8px;background:#e5f4f2;color:#12616b;padding:7px 9px;font-weight:700}
 @media(max-width:700px){.lobby-floor{grid-template-columns:1fr}.booking-form{grid-template-columns:repeat(2,minmax(0,1fr))}.booking-row{grid-template-columns:1fr 1fr}.lobby-stats{grid-template-columns:repeat(3,1fr)}}
-</style></style></head><body><div class="game">
+</style></style>
+<style>
+/* Realistic resort restaurant operations */
+.restaurant{background:#f3eee4;color:#263d49;border:1px solid #d9c9ad;border-radius:17px;padding:16px;box-shadow:0 12px 28px #00152235}
+.restaurant *{box-sizing:border-box}.restaurant-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid #d9cdb9;padding-bottom:12px}.restaurant-head h3{margin:0;color:#203f51;font-size:19px}.restaurant-tag{font-size:11px;font-weight:900;letter-spacing:1px;color:#31735e;background:#dcefe1;padding:7px 10px;border-radius:20px}
+.restaurant-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:12px 0}.restaurant-stat{background:#fffdf8;border:1px solid #e4d8c5;border-radius:11px;padding:10px}.restaurant-stat small{display:block;font-size:10px;color:#7b8585;font-weight:800}.restaurant-stat b{display:block;font-size:20px;color:#294e5b;margin-top:4px}
+.restaurant-room{position:relative;overflow:hidden;border-radius:13px;padding:15px;background:linear-gradient(120deg,#d9b98d,#f0dfc2 52%,#c99d6b);border:1px solid #c8a879}.restaurant-room:before{content:"";position:absolute;inset:0;opacity:.16;background:repeating-linear-gradient(90deg,transparent 0 78px,#fff 79px 81px);pointer-events:none}
+.restaurant-room-title{position:relative;font-size:11px;font-weight:900;letter-spacing:1.4px;color:#684a2d;margin-bottom:10px}
+.restaurant-tables{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.restaurant-table{background:#fff9ee;border:1px solid #b99568;border-radius:12px;padding:10px;text-align:center;color:#314b54;box-shadow:0 4px 0 #a77f51;min-height:108px}
+.restaurant-table.occupied{background:#fff3dc;border-color:#d69a47}.restaurant-table .table-icon{font-size:28px;display:block}.restaurant-table b{display:block;font-size:12px}.restaurant-table small{font-size:10px;color:#6d7470}
+.restaurant-table .table-state{display:inline-block;margin-top:5px;background:#dcefe1;color:#27644d;border-radius:12px;padding:3px 7px;font-size:10px;font-weight:900}
+.restaurant-bottom{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.restaurant-card{background:#fffdf8;border:1px solid #e1d5c1;border-radius:13px;padding:13px;color:#304752;min-width:0}
+.restaurant-card h4{margin:0 0 10px;color:#294c5b;font-size:15px}
+.restaurant-form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.restaurant-form label{font-size:11px;font-weight:800;color:#65757a}.restaurant-form select,.restaurant-form input{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid #d4c8b5;border-radius:8px;background:white;color:#263d49;font:inherit}
+.restaurant-btn{background:#2f725d;color:white;border-radius:9px;padding:10px 13px;font-weight:900}.restaurant-btn.secondary{background:#e8d7b8;color:#60462c}.restaurant-form button{grid-column:1/-1}
+.restaurant-menu{display:grid;gap:7px}.restaurant-menu-row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed #ddd0bb;padding:7px 0;font-size:12px}.restaurant-menu-row b{color:#386b59;white-space:nowrap}
+.restaurant-orders{display:grid;gap:8px}.restaurant-order{border:1px solid #e3d6c2;border-radius:10px;padding:9px;background:#fff}.restaurant-order-top{display:flex;justify-content:space-between;gap:8px;font-size:12px}.restaurant-order small{color:#758187}.restaurant-order-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.restaurant-order-actions button{font-size:11px;padding:7px 9px;border-radius:7px;background:#e7f0e9;color:#285e4a;font-weight:800}.restaurant-order-actions button.pay{background:#f2d38e;color:#604319}
+.restaurant-empty{font-size:12px;color:#7d8582;padding:10px;background:#f6f1e8;border-radius:9px}
+@media(max-width:700px){.restaurant{padding:11px}.restaurant-stats{grid-template-columns:repeat(2,1fr)}.restaurant-tables{grid-template-columns:repeat(2,minmax(0,1fr))}.restaurant-bottom{grid-template-columns:1fr}.restaurant-form{grid-template-columns:1fr 1fr}}
+</style></head><body><div class="game">
 <header class="topbar"><div class="brand">🏝️ THẾ GIỚI<br>BIỂN XANH</div><div class="profile"><div class="avatar">🧑🏻‍💼</div><div><b id="playerName">bubu</b><small>Lv. <span id="level">15</span> · <span id="xp">72%</span></small></div></div><div class="resource"><span>🪙</span><b id="coins">12.450.000.000</b> <span>＋</span></div><div class="resource"><span>💎</span><b id="gems">850.000</b> <span>＋</span></div><div class="resource"><span>⚡</span><b id="energy">120/120</b></div><div class="topactions"><button class="topicon" onclick="showPanel('event')"><strong>🎁</strong>Sự kiện</button><button class="topicon" onclick="showPanel('rank')"><strong>🏆</strong>BXH</button><button class="topicon" onclick="showPanel('mail')"><strong>✉️</strong>Hộp thư</button><button class="topicon" onclick="showPanel('settings')"><strong>⚙️</strong>Cài đặt</button></div></header>
 <div class="layout"><aside class="side"><nav class="nav" id="nav"><button class="active" data-tab="overview">🏠 Tổng quan</button><button data-tab="resort">🌴 Khu du lịch</button><button data-tab="vehicles">🛥️ Phương tiện</button><button data-tab="fishing">🐟 Câu cá</button><button data-tab="explore">🧭 Khám phá</button><button data-tab="missions">📋 Nhiệm vụ</button><button data-tab="staff">👥 Nhân viên</button><button data-tab="shop">🛒 Cửa hàng</button><button data-tab="bank">🏦 Ngân hàng</button><button data-tab="rank">🏆 Bảng xếp hạng</button><button data-tab="guild">🚩 Bang hội</button><button data-tab="help">❔ Trợ giúp</button></nav></aside>
 <main class="maincol"><section class="hero"><svg class="island-art" viewBox="0 0 1200 440" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Đảo nhiệt đới với biển xanh, bãi cát, khách sạn và thuyền"><defs><linearGradient id="skyG" x2="0" y2="1"><stop stop-color="#4dbde9"/><stop offset="1" stop-color="#d1f5f2"/></linearGradient><linearGradient id="seaG" x2="0" y2="1"><stop stop-color="#45d4dc"/><stop offset=".45" stop-color="#129ebd"/><stop offset="1" stop-color="#075f91"/></linearGradient><linearGradient id="sandG" x2="0" y2="1"><stop stop-color="#ffe6b1"/><stop offset="1" stop-color="#d6a66d"/></linearGradient><linearGradient id="hotelG" x2="0" y2="1"><stop stop-color="#fff9e9"/><stop offset="1" stop-color="#b9d5dc"/></linearGradient><filter id="shadow"><feGaussianBlur stdDeviation="7"/></filter></defs><rect width="1200" height="440" fill="url(#skyG)"/><circle cx="930" cy="90" r="47" fill="#fff3b0" opacity=".95"/><circle cx="930" cy="90" r="72" fill="#fff3b0" opacity=".2"/><g fill="#fff" opacity=".68"><ellipse cx="205" cy="95" rx="65" ry="18"/><ellipse cx="248" cy="82" rx="42" ry="26"/><ellipse cx="282" cy="98" rx="58" ry="17"/><ellipse cx="700" cy="62" rx="45" ry="14"/><ellipse cx="735" cy="51" rx="32" ry="21"/><ellipse cx="770" cy="66" rx="48" ry="13"/></g><path d="M0 235 Q150 205 310 230 T630 218 T930 230 T1200 210 V440 H0Z" fill="#5eae77"/><path d="M0 274 Q170 228 340 263 T700 254 T1000 260 T1200 245 V440 H0Z" fill="#247c57"/><path d="M0 316 Q200 275 380 307 T760 293 T1200 290 V440 H0Z" fill="url(#seaG)"/><path d="M0 360 Q180 336 350 360 T700 351 T1000 356 T1200 345" stroke="#c7fbf2" stroke-width="5" opacity=".55" fill="none"/><path d="M0 402 Q180 379 350 399 T700 392 T1000 396 T1200 387" stroke="#b9f7ef" stroke-width="3" opacity=".42" fill="none"/><path d="M0 440 Q190 400 400 421 Q610 440 770 405 Q980 360 1200 394 V440Z" fill="url(#sandG)"/><ellipse cx="620" cy="337" rx="190" ry="22" fill="#003c55" opacity=".22" filter="url(#shadow)"/><g transform="translate(570 145)"><rect x="0" y="38" width="220" height="148" rx="8" fill="url(#hotelG)" stroke="#668e9d" stroke-width="5"/><path d="M-12 42 L110 -10 L232 42Z" fill="#d77e56" stroke="#a9563d" stroke-width="5"/><rect x="82" y="115" width="52" height="71" rx="4" fill="#5d8291"/><g fill="#4f9fbd" stroke="#fff" stroke-width="5"><rect x="22" y="65" width="35" height="36" rx="3"/><rect x="77" y="65" width="35" height="36" rx="3"/><rect x="145" y="65" width="35" height="36" rx="3"/></g><path d="M22 82h35 M94 65v36 M145 82h35" stroke="#eafaff" stroke-width="3"/></g><g transform="translate(920 190)"><path d="M0 160 Q-5 80 35 20 Q45 5 55 18 Q40 72 50 160Z" fill="#8b5c35"/><g fill="#1f8059"><path d="M45 30 Q-20 -10 -70 5 Q-20 48 45 42Z"/><path d="M48 28 Q60 -30 115 -36 Q105 18 48 40Z"/><path d="M45 24 Q20 -45 55 -70 Q83 -10 52 34Z"/><path d="M42 35 Q-10 40 -40 92 Q15 80 48 48Z"/><path d="M50 35 Q100 35 135 78 Q78 76 48 48Z"/></g></g><g transform="translate(160 220)"><path d="M0 100 Q-4 48 23 8 Q30 -2 37 8 Q23 55 35 100Z" fill="#95643b"/><g fill="#27875b"><path d="M28 22 Q-25 -8 -64 18 Q-17 52 32 35Z"/><path d="M31 19 Q43 -29 88 -31 Q82 15 35 32Z"/><path d="M26 18 Q4 -35 33 -53 Q56 -7 31 29Z"/></g></g><g transform="translate(330 338)"><path d="M0 0 L145 0 L122 38 L25 38Z" fill="#fff0d3"/><path d="M12 2 L130 2 L115 18 L30 18Z" fill="#d55e4e"/><path d="M75 -70 L75 0" stroke="#fff" stroke-width="5"/><path d="M72 -65 L72 -5 L27 -5Z" fill="#fff" opacity=".95"/><path d="M80 -58 L80 -5 L119 -5Z" fill="#f5c65d"/></g><g transform="translate(890 330)"><path d="M0 0 L112 0 L94 27 L20 27Z" fill="#fff0d3"/><path d="M12 2 L100 2 L88 12 L25 12Z" fill="#d65f4d"/><path d="M55 -40 L55 0" stroke="#fff" stroke-width="4"/><path d="M52 -38 L52 -4 L25 -4Z" fill="#fff"/></g><g fill="#fff" opacity=".55"><path d="M75 296q40 -12 75 0" stroke="#fff" stroke-width="3" fill="none"/><path d="M780 305q55 -12 110 0" stroke="#fff" stroke-width="3" fill="none"/><path d="M1030 280q35 -8 70 0" stroke="#fff" stroke-width="3" fill="none"/></g><g class="moving-cloud"><animateTransform attributeName="transform" type="translate" values="-30 0;35 0;-30 0" dur="28s" repeatCount="indefinite"/><ellipse cx="180" cy="130" rx="45" ry="13" fill="#fff" opacity=".45"/><ellipse cx="215" cy="119" rx="32" ry="20" fill="#fff" opacity=".45"/><ellipse cx="247" cy="132" rx="43" ry="12" fill="#fff" opacity=".45"/></g><g class="moving-boat"><animateTransform attributeName="transform" type="translate" values="0 0;22 -4;0 0;-18 3;0 0" dur="12s" repeatCount="indefinite"/><path d="M735 324 L865 324 L842 350 L760 350Z" fill="#fff4df" stroke="#9a624e" stroke-width="4"/><path d="M800 260 L800 324" stroke="#fff" stroke-width="5"/><path d="M796 265 L796 316 L752 316Z" fill="#fff"/><path d="M806 276 L806 316 L846 316Z" fill="#f4c75f"/></g><g class="walkers"><g><animateTransform attributeName="transform" type="translate" values="0 0;150 0;0 0" dur="24s" repeatCount="indefinite"/><circle cx="240" cy="365" r="8" fill="#9b6043"/><path d="M240 374v25m0 -16l-11 10m11 -10l10 9m-10 7l-9 12m9 -12l9 12" stroke="#123e57" stroke-width="6" stroke-linecap="round"/><circle cx="270" cy="370" r="7" fill="#d89b70"/><path d="M270 378v22m0 -14l-9 8m9 -8l9 8m-9 6l-7 11m7 -11l8 11" stroke="#f4f0df" stroke-width="5" stroke-linecap="round"/></g><g><animateTransform attributeName="transform" type="translate" values="0 0;-105 0;0 0" dur="29s" repeatCount="indefinite"/><circle cx="1000" cy="372" r="8" fill="#b97a55"/><path d="M1000 381v24m0 -15l-10 9m10 -9l10 8m-10 7l-8 12m8 -12l9 12" stroke="#e9f2f3" stroke-width="6" stroke-linecap="round"/><circle cx="1030" cy="374" r="7" fill="#8e5941"/><path d="M1030 382v22m0 -14l-9 8m9 -8l9 8m-9 6l-7 11m7 -11l8 11" stroke="#1b526b" stroke-width="5" stroke-linecap="round"/></g></g><g class="sea-birds" fill="#fff"><path d="M450 170q14 -16 28 0q14 -16 28 0" fill="none" stroke="#fff" stroke-width="4" opacity=".8"><animate attributeName="opacity" values=".2;.9;.2" dur="3s" repeatCount="indefinite"/></path><path d="M520 190q10 -12 20 0q10 -12 20 0" fill="none" stroke="#fff" stroke-width="3" opacity=".65"/></g></svg><div class="hero-title" id="heroTitle">ĐẢO NGỌC <small>· KHU NGHỈ DƯỠNG 5 SAO</small></div><div class="weather">☀ 30°C <span>·</span> Biển êm</div><div class="hero-bottom"><span>✦ KHU DU LỊCH CAO CẤP</span><span>📍 VỊNH SAN HÔ · VIỆT NAM</span></div></section>
@@ -250,6 +271,38 @@ body{background:#071d31;color:#f4f8fb;font-family:Inter,-apple-system,BlinkMacSy
   <button onclick="createHotelBooking()">＋ XÁC NHẬN ĐẶT PHÒNG / LƯU LỊCH THUÊ</button>
  </div>
  <div class="booking-list" id="lobbyBookingList"></div>
+</section>
+
+<section class="restaurant" id="resortRestaurant">
+ <div class="restaurant-head"><h3>🍽️ NHÀ HÀNG ĐẢO NGỌC · OCEAN VIEW</h3><span class="restaurant-tag">● ĐANG MỞ CỬA · 06:00–23:00</span></div>
+ <div class="restaurant-stats">
+  <div class="restaurant-stat"><small>🪑 BÀN ĐANG CÓ KHÁCH</small><b id="restOccupied">0/8</b></div>
+  <div class="restaurant-stat"><small>👨‍🍳 ĐƠN ĐANG XỬ LÝ</small><b id="restActive">0</b></div>
+  <div class="restaurant-stat"><small>💵 DOANH THU HÔM NAY</small><b id="restRevenue">0 đ</b></div>
+  <div class="restaurant-stat"><small>⭐ ĐÁNH GIÁ NHÀ HÀNG</small><b id="restRating">4.8/5</b></div>
+ </div>
+ <div class="restaurant-room">
+  <div class="restaurant-room-title">KHU ĂN UỐNG · HƯỚNG NHÌN RA BIỂN · SƠ ĐỒ BÀN</div>
+  <div class="restaurant-tables" id="restaurantTables"></div>
+ </div>
+ <div class="restaurant-bottom">
+  <div class="restaurant-card">
+   <h4>🧾 TIẾP NHẬN GỌI MÓN</h4>
+   <div class="restaurant-form">
+    <label>Bàn phục vụ<select id="restTable"><option value="1">Bàn 01</option><option value="2">Bàn 02</option><option value="3">Bàn 03</option><option value="4">Bàn 04</option><option value="5">Bàn 05</option><option value="6">Bàn 06</option><option value="7">Bàn 07</option><option value="8">Bàn 08</option></select></label>
+    <label>Món ăn<select id="restDish"><option value="seafood">Hải sản nướng</option><option value="lobster">Tôm hùm phô mai</option><option value="fish">Cá hấp xì dầu</option><option value="pho">Phở bò đặc biệt</option><option value="rice">Cơm chiên hải sản</option><option value="salad">Salad nhiệt đới</option><option value="juice">Nước ép trái cây</option><option value="coconut">Dừa tươi</option></select></label>
+    <label>Số phần<select id="restQty"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+    <label>Tên khách<input id="restGuest" maxlength="28" placeholder="Khách bàn..."></label>
+    <button class="restaurant-btn" onclick="restaurantCreateOrder()">＋ GỬI PHIẾU GỌI MÓN ĐẾN BẾP</button>
+   </div>
+   <h4 style="margin-top:15px">📖 THỰC ĐƠN NHÀ HÀNG</h4><div class="restaurant-menu" id="restaurantMenu"></div>
+  </div>
+  <div class="restaurant-card">
+   <h4>👨‍🍳 BẾP & PHỤC VỤ · PHIẾU MÓN</h4>
+   <div class="restaurant-orders" id="restaurantOrders"><div class="restaurant-empty">Chưa có phiếu gọi món. Khách sẽ được phục vụ khi tạo đơn.</div></div>
+   <p style="font-size:11px;color:#77817e;margin:12px 0 0">Quy trình: nhận món → bếp chế biến → món sẵn sàng → phục vụ → thanh toán hóa đơn.</p>
+  </div>
+ </div>
 </section>
 <section class="overview"><div class="metric"><small>💰 DOANH THU / NGÀY</small><b id="revenue">258.750.000 đ</b><small class="up">▲ +15%</small></div><div class="metric"><small>👥 KHÁCH THAM QUAN</small><b id="visitors">12.480</b><small class="up">▲ +20%</small></div><div class="metric"><small>⭐ DANH TIẾNG</small><b id="fame">2.580</b><small class="up">▲ +10%</small></div><div class="metric"><small>🏨 KHU NGHỈ DƯỠNG</small><b id="resorts">5 sao</b><small class="up">Đang hoạt động</small></div></section>
 <section class="panel"><div class="staffhead"><h3>👥 Nhân viên đang làm việc (<span id="staffCount">8</span>/10)</h3><span class="up">🟢 Đang hoạt động</span></div><div class="staffgrid" id="staffGrid"></div><button class="gold" style="margin-top:10px" onclick="showPanel('staff')">Xem toàn bộ nhân viên »</button></section>
@@ -384,5 +437,57 @@ setInterval(()=>{
  const prevShow=showPanel;
  showPanel=function(tab){if(tab==='hotel_schedule'){renderSchedule();return;}return prevShow(tab);};
  refreshLobby();
+})();
+
+/* Ocean View restaurant: independent ledger inside this beach game's resort save */
+(function(){
+ const r=state.resort;
+ const menu={
+  seafood:{name:'Hải sản nướng tổng hợp',price:420000,icon:'🦐'},
+  lobster:{name:'Tôm hùm phô mai',price:890000,icon:'🦞'},
+  fish:{name:'Cá hấp xì dầu',price:360000,icon:'🐟'},
+  pho:{name:'Phở bò đặc biệt',price:95000,icon:'🍜'},
+  rice:{name:'Cơm chiên hải sản',price:185000,icon:'🍛'},
+  salad:{name:'Salad nhiệt đới',price:125000,icon:'🥗'},
+  juice:{name:'Nước ép trái cây',price:65000,icon:'🧃'},
+  coconut:{name:'Dừa tươi',price:45000,icon:'🥥'}
+ };
+ r.restaurant=Object.assign({orders:[],revenueToday:0,totalRevenue:0,served:0,rating:4.8},r.restaurant||{});
+ const data=r.restaurant,esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ const moneyFmt=n=>money(Math.round(n));
+ const active=o=>o.status!=='paid';
+ function render(){
+  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
+  const live=data.orders.filter(active),tables=new Set(live.map(o=>o.table));
+  set('restOccupied',tables.size+'/8');set('restActive',live.length);set('restRevenue',moneyFmt(data.revenueToday)+' đ');set('restRating',data.rating.toFixed(1)+'/5');
+  const t=document.getElementById('restaurantTables');
+  if(t)t.innerHTML=Array.from({length:8},(_,i)=>{const num=i+1,order=live.find(o=>o.table===num);return '<div class="restaurant-table '+(order?'occupied':'')+'"><span class="table-icon">'+(order?'🍽️':'🪑')+'</span><b>BÀN '+String(num).padStart(2,'0')+'</b><small>'+(order?esc(order.guest)+' · '+esc(order.statusText):'Sẵn sàng đón khách')+'</small><span class="table-state">'+(order?'ĐANG PHỤC VỤ':'TRỐNG')+'</span></div>'}).join('');
+  const m=document.getElementById('restaurantMenu');if(m)m.innerHTML=Object.values(menu).map(x=>'<div class="restaurant-menu-row"><span>'+x.icon+' '+x.name+'</span><b>'+moneyFmt(x.price)+' đ</b></div>').join('');
+  const o=document.getElementById('restaurantOrders');
+  if(o)o.innerHTML=live.length?live.slice().reverse().map(x=>'<div class="restaurant-order"><div class="restaurant-order-top"><b>Bàn '+String(x.table).padStart(2,'0')+' · '+esc(x.guest)+'</b><b>'+moneyFmt(x.total)+' đ</b></div><small>'+esc(x.itemName)+' × '+x.qty+' · '+esc(x.statusText)+'</small><div class="restaurant-order-actions">'+(x.status==='new'?'<button onclick="restaurantAdvance(\''+x.id+'\')">👨‍🍳 Chuyển bếp chế biến</button>':x.status==='cooking'?'<button onclick="restaurantAdvance(\''+x.id+'\')">🔔 Báo món đã xong</button>':x.status==='ready'?'<button onclick="restaurantAdvance(\''+x.id+'\')">🍽️ Xác nhận đã phục vụ</button>':'<button class="pay" onclick="restaurantPay(\''+x.id+'\')">💳 Thanh toán hóa đơn</button>')+'</div></div>').join(''):'<div class="restaurant-empty">Hiện không có phiếu món đang xử lý. Bàn ăn đã sẵn sàng.</div>';
+ }
+ window.restaurantCreateOrder=function(){
+  const table=Number(document.getElementById('restTable').value),dish=document.getElementById('restDish').value,qty=Number(document.getElementById('restQty').value),guest=document.getElementById('restGuest').value.trim()||'Khách tham quan';
+  if(data.orders.some(o=>o.table===table&&active(o)))return toast('Bàn '+table+' đang có khách, vui lòng chọn bàn khác.');
+  const item=menu[dish];if(!item||qty<1||qty>6)return toast('Thông tin món ăn chưa hợp lệ.');
+  const order={id:'FD'+Date.now().toString(36),table,dish,guest,qty,itemName:item.name,unitPrice:item.price,total:item.price*qty,status:'new',statusText:'Mới gọi món',createdAt:Date.now()};
+  data.orders.push(order);if(data.orders.length>100)data.orders=data.orders.slice(-100);
+  save();render();document.getElementById('restGuest').value='';
+  toast('Đã gửi phiếu gọi món bàn '+String(table).padStart(2,'0')+' đến bếp.');
+ };
+ window.restaurantAdvance=function(id){
+  const o=data.orders.find(x=>x.id===id&&active(x));if(!o)return;
+  const next={new:['cooking','Bếp đang chế biến'],cooking:['ready','Món đã sẵn sàng'],ready:['served','Đã mang món ra bàn']}[o.status];
+  if(!next)return;o.status=next[0];o.statusText=next[1];save();render();toast(next[1]+'.');
+ };
+ window.restaurantPay=function(id){
+  const o=data.orders.find(x=>x.id===id&&x.status==='served');if(!o)return toast('Nhân viên cần xác nhận đã phục vụ món trước khi thanh toán.');
+  o.status='paid';o.statusText='Đã thanh toán';o.paidAt=Date.now();
+  data.revenueToday+=o.total;data.totalRevenue+=o.total;data.served+=o.qty;
+  state.coins+=o.total;r.totalRevenue=(r.totalRevenue||0)+o.total;
+  save();render();toast('Thanh toán thành công: '+moneyFmt(o.total)+' đ đã cộng vào quỹ resort.');
+ };
+ render();
+ setInterval(render,12000);
 })();
 </script></body></html>
