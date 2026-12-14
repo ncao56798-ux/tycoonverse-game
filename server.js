@@ -840,7 +840,117 @@ socket.on('disconnect',()=>{sockets.delete(socket.id);getPresence().then(p=>io.e
   }catch(e){if(e.code==='23505')return res.status(409).json({error:'Tên tài khoản hoặc email doanh nghiệp đã được sử dụng'});console.error('BUSINESS_REGISTER_ERROR',e.message);res.status(500).json({error:'Không tạo được tài khoản doanh nghiệp'});}
  });
  app.post('/api/business/login',async(req,res)=>{try{const identity=String(req.body?.identity||'').trim().toLowerCase(),password=String(req.body?.password||'');const q=await pool.query('SELECT id,username,email,display_name,role,password_hash,locked FROM business_game.accounts WHERE LOWER(username)=LOWER($1) OR LOWER(email)=LOWER($1)',[identity]);if(!q.rowCount||!(await bcrypt.compare(password,q.rows[0].password_hash)))return res.status(401).json({error:'Sai tài khoản hoặc mật khẩu doanh nghiệp'});const user=q.rows[0];if(user.locked)return res.status(403).json({error:'Tài khoản doanh nghiệp đã bị khóa'});delete user.password_hash;delete user.locked;const token=jwt.sign({id:user.id,username:user.username,role:user.role,scope:'business-game'},JWT_SECRET,{expiresIn:'30d'});res.json({ok:true,token,user});}catch(e){console.error('BUSINESS_LOGIN_ERROR',e.message);res.status(500).json({error:'Lỗi đăng nhập doanh nghiệp'});}});
- app.get('/api/business/admin/players',businessAuth,async(req,res)=>{if(req.user.role!=='owner')return res.status(403).json({error:'Chỉ ADMIN doanh nghiệp mới có quyền này'});try{const q=await pool.query("SELECT a.id,a.username,a.role,COALESCE(NULLIF(s.state->>'cash','')::numeric,0)::text AS balance,COALESCE(NULLIF(s.state->>'bank','')::numeric,0)::text AS bank_balance,a.created_at FROM business_game.accounts a LEFT JOIN business_game.business_game_saves s ON s.player_id=a.id ORDER BY a.id");res.json({ok:true,players:q.rows});}catch(e){console.error('BUSINESS_ADMIN_PLAYERS_ERROR',e.message);res.status(500).json({error:'Không tải được danh sách tài khoản doanh nghiệp'});}});
+ app.get('/api/business/admin/players',businessAuth,async(req,res)=>{if(req.user.role!=='owner')return res.status(403).json({error:'Chỉ ADMIN doanh nghiệp mới có quyền này'});try{const q=await pool.query("SELECT a.id,a.username,a.role,CASE WHEN s.state->>'cash' ~ '^[0-9]+([.][0-9]+)?;res.json({ok:true,players:q.rows});}catch(e){console.error('BUSINESS_ADMIN_PLAYERS_ERROR',e.message);res.status(500).json({error:'Không tải được danh sách tài khoản doanh nghiệp'});}});
+ app.get('/api/business/me',businessAuth,async(req,res)=>{res.set('Cache-Control','no-store');res.json({user:{id:req.user.id,username:req.user.username,display_name:req.user.display_name,email:req.user.email,role:req.user.role}});});
+ app.get('/api/business/save',businessAuth,async(req,res)=>{
+  try{
+   const q=await pool.query('SELECT state,revision,updated_at FROM business_game.business_game_saves WHERE player_id=$1',[req.user.id]);
+   res.set('Cache-Control','no-store');
+   res.json({ok:true,state:q.rows[0]?.state||null,revision:Number(q.rows[0]?.revision||0),updatedAt:q.rows[0]?.updated_at||null});
+  }catch(e){console.error('BUSINESS_SAVE_READ_ERROR',e.message);res.status(500).json({error:'Không tải được dữ liệu doanh nghiệp.'});}
+ });
+ app.put('/api/business/save',businessAuth,async(req,res)=>{
+  try{
+   const state=req.body?.state;
+   if(!state||typeof state!=='object'||Array.isArray(state))return res.status(400).json({error:'Dữ liệu trò chơi không hợp lệ.'});
+   const serialized=JSON.stringify(state);
+   if(Buffer.byteLength(serialized,'utf8')>200*1024)return res.status(413).json({error:'Dữ liệu lưu vượt quá 200 KB.'});
+   const q=await pool.query(`INSERT INTO business_game.business_game_saves(player_id,state,revision,updated_at)
+    VALUES($1,$2::jsonb,1,NOW())
+    ON CONFLICT(player_id) DO UPDATE SET state=EXCLUDED.state,revision=business_game.business_game_saves.revision+1,updated_at=NOW()
+    RETURNING revision,updated_at`,[req.user.id,serialized]);
+   res.json({ok:true,revision:Number(q.rows[0].revision),updatedAt:q.rows[0].updated_at});
+  }catch(e){console.error('BUSINESS_SAVE_WRITE_ERROR',e.message);res.status(500).json({error:'Không lưu được dữ liệu doanh nghiệp.'});}
+ });
+
+ function businessRankValue(state){const x=state&&typeof state==='object'?state:{};const sectorCosts={retail:350000,tech:800000,food:500000,logistics:1100000};const sectors=Array.isArray(x.sectors)?x.sectors.reduce((a,id)=>a+(sectorCosts[id]||0),0):Number(x.sectorValue||0);return Math.max(0,Number(x.cash||0)+Number(x.bank||0)+Number(x.office||1)*950000+(Array.isArray(x.staff)?x.staff.length:Number(x.staffCount||0))*160000+sectors+(Array.isArray(x.branches)?x.branches.length:Number(x.branches||0))*1800000+Number(x.rep||0)*60000);}
+ async function runBusinessBotCycle(){const q=await pool.query('SELECT id,company,strategy,state FROM business_game.business_game_bots');for(const row of q.rows){const x=row.state||{};const style={growth:1.18,balanced:1.0,innovation:1.12,aggressive:1.28,industrial:1.08}[row.strategy]||1;const revenue=Math.floor((190000+Number(x.staffCount||0)*92000+Number(x.sectorValue||0)*.045+Number(x.branches||0)*175000)*style);const expense=Math.floor(Number(x.staffCount||0)*57000+Number(x.branches||0)*82000+Number(x.office||1)*18000);const profit=revenue-expense;x.cash=Math.max(0,Number(x.cash||0)+profit);x.totalRev=Number(x.totalRev||0)+revenue;x.totalExp=Number(x.totalExp||0)+expense;x.day=Number(x.day||1)+1;if(Math.random()<.22&&x.cash>1800000){x.staffCount=Math.min(30,Number(x.staffCount||0)+1);x.cash-=350000;}if(Math.random()<.13&&x.cash>2600000){const investment=Math.floor(350000+Math.random()*650000);x.sectorValue=Number(x.sectorValue||0)+investment;x.cash-=investment;}if(Math.random()<.07&&x.cash>5500000){x.branches=Number(x.branches||0)+1;x.cash-=3500000;}if(Math.random()<.18)x.rep=Math.min(100,Number(x.rep||0)+1);await pool.query('UPDATE business_game.business_game_bots SET state=$1::jsonb,updated_at=NOW() WHERE id=$2',[JSON.stringify(x),row.id]);}}
+ app.get('/api/business/leaderboard',async(_req,res)=>{try{const [players,bots]=await Promise.all([pool.query('SELECT p.username,s.state FROM business_game.accounts p JOIN business_game.business_game_saves s ON s.player_id=p.id'),pool.query('SELECT bot_key,company,strategy,state FROM business_game.business_game_bots')]);const rows=[];for(const p of players.rows){const x=p.state||{};rows.push({name:String(x.company||p.username).slice(0,80),owner:p.username,type:'player',worth:businessRankValue(x),revenue:Number(x.totalRev||0),profit:Number(x.totalRev||0)-Number(x.totalExp||0),reputation:Number(x.rep||0)});}for(const b of bots.rows){const x=b.state||{};rows.push({name:b.company,owner:'BOT',type:'bot',strategy:b.strategy,worth:businessRankValue(x),revenue:Number(x.totalRev||0),profit:Number(x.totalRev||0)-Number(x.totalExp||0),reputation:Number(x.rep||0)});}rows.sort((a,b)=>b.worth-a.worth);res.set('Cache-Control','no-store');res.json({ok:true,updatedAt:new Date().toISOString(),entries:rows.slice(0,50)});}catch(e){console.error('BUSINESS_LEADERBOARD_ERROR',e.message);res.status(500).json({error:'Không tải được bảng xếp hạng.'});}});
+app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
+app.use((err,req,res,next)=>{
+ if(res.headersSent)return next(err);
+ const status=err.status===413?413:(Number.isInteger(err.status)&&err.status>=400&&err.status<600?err.status:500);
+ if(status>=500)console.error('HTTP_UNHANDLED_ERROR',req.method,req.path,err);
+ res.status(status).json({error:status===413?'Dữ liệu gửi lên quá lớn.':status>=500?'Máy chủ gặp lỗi. Vui lòng thử lại sau.':(err.message||'Yêu cầu không hợp lệ.')});
+});
+async function runStartupDiagnostics(){
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN READ ONLY');
+  const tables=await c.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name");
+  const tableNames=tables.rows.map(r=>r.table_name);
+  const playerStats=tableNames.includes('players')
+   ? (await c.query("SELECT COUNT(*)::int AS players,COUNT(*) FILTER(WHERE is_bot=true)::int AS bots,COUNT(*) FILTER(WHERE balance<0 OR bank_balance<0)::int AS negative_wallets,COUNT(*) FILTER(WHERE locked=true)::int AS locked FROM players")).rows[0]
+   : {error:'players table missing'};
+  const walletTables=await c.query("SELECT table_name FROM information_schema.columns WHERE table_schema='public' AND column_name='balance' AND table_name LIKE '%wallet%' ORDER BY table_name");
+  const negativeWallets=[];
+  for(const row of walletTables.rows){
+   const table=row.table_name;
+   const q=await c.query('SELECT COUNT(*)::int AS n FROM '+ '"'+table.replace(/"/g,'""') +'"' +' WHERE balance<0');
+   if(q.rows[0].n)negativeWallets.push({table,count:q.rows[0].n});
+  }
+  await c.query('COMMIT');
+  console.log('STARTUP_DB_DIAGNOSTICS',JSON.stringify({tableCount:tableNames.length,tables:tableNames,players:playerStats,negativeGameWallets:negativeWallets,checkedAt:new Date().toISOString()}));
+ }catch(e){try{await c.query('ROLLBACK')}catch(_){}console.error('STARTUP_DB_DIAGNOSTICS_FAILED',e.message);}
+ finally{c.release();}
+}
+(async()=>{try{if(process.env.DATABASE_URL){await init();if(process.env.MILITARY_MODE==='true'){await runMilitaryBotCycle();setInterval(()=>runMilitaryBotCycle().catch(e=>console.error('MILITARY_BOT_TIMER_ERROR',e)),5*60*1000);}else{await startBigWinListener();await runStartupDiagnostics();setInterval(()=>runBotCycle().catch(e=>console.error('BOT_TIMER_ERROR',e)),10000);setInterval(()=>runBusinessBotCycle().catch(e=>console.error('BUSINESS_BOT_TIMER_ERROR',e)),60000);setInterval(()=>settleNumberDraws().catch(e=>console.error('NUMBER_DRAW_TIMER_ERROR',e)),3000);}}else console.warn('DATABASE_URL is not set; API will be unavailable until the database is linked.');server.listen(PORT,'0.0.0.0',()=>console.log('Tycoonverse listening on '+PORT));}catch(e){console.error('Database initialization failed',e);process.exit(1);}})();
+ THEN (s.state->>'cash')::numeric ELSE 0 END::text AS balance,CASE WHEN s.state->>'bank' ~ '^[0-9]+([.][0-9]+)?;res.json({ok:true,players:q.rows});}catch(e){console.error('BUSINESS_ADMIN_PLAYERS_ERROR',e.message);res.status(500).json({error:'Không tải được danh sách tài khoản doanh nghiệp'});}});
+ app.get('/api/business/me',businessAuth,async(req,res)=>{res.set('Cache-Control','no-store');res.json({user:{id:req.user.id,username:req.user.username,display_name:req.user.display_name,email:req.user.email,role:req.user.role}});});
+ app.get('/api/business/save',businessAuth,async(req,res)=>{
+  try{
+   const q=await pool.query('SELECT state,revision,updated_at FROM business_game.business_game_saves WHERE player_id=$1',[req.user.id]);
+   res.set('Cache-Control','no-store');
+   res.json({ok:true,state:q.rows[0]?.state||null,revision:Number(q.rows[0]?.revision||0),updatedAt:q.rows[0]?.updated_at||null});
+  }catch(e){console.error('BUSINESS_SAVE_READ_ERROR',e.message);res.status(500).json({error:'Không tải được dữ liệu doanh nghiệp.'});}
+ });
+ app.put('/api/business/save',businessAuth,async(req,res)=>{
+  try{
+   const state=req.body?.state;
+   if(!state||typeof state!=='object'||Array.isArray(state))return res.status(400).json({error:'Dữ liệu trò chơi không hợp lệ.'});
+   const serialized=JSON.stringify(state);
+   if(Buffer.byteLength(serialized,'utf8')>200*1024)return res.status(413).json({error:'Dữ liệu lưu vượt quá 200 KB.'});
+   const q=await pool.query(`INSERT INTO business_game.business_game_saves(player_id,state,revision,updated_at)
+    VALUES($1,$2::jsonb,1,NOW())
+    ON CONFLICT(player_id) DO UPDATE SET state=EXCLUDED.state,revision=business_game.business_game_saves.revision+1,updated_at=NOW()
+    RETURNING revision,updated_at`,[req.user.id,serialized]);
+   res.json({ok:true,revision:Number(q.rows[0].revision),updatedAt:q.rows[0].updated_at});
+  }catch(e){console.error('BUSINESS_SAVE_WRITE_ERROR',e.message);res.status(500).json({error:'Không lưu được dữ liệu doanh nghiệp.'});}
+ });
+
+ function businessRankValue(state){const x=state&&typeof state==='object'?state:{};const sectorCosts={retail:350000,tech:800000,food:500000,logistics:1100000};const sectors=Array.isArray(x.sectors)?x.sectors.reduce((a,id)=>a+(sectorCosts[id]||0),0):Number(x.sectorValue||0);return Math.max(0,Number(x.cash||0)+Number(x.bank||0)+Number(x.office||1)*950000+(Array.isArray(x.staff)?x.staff.length:Number(x.staffCount||0))*160000+sectors+(Array.isArray(x.branches)?x.branches.length:Number(x.branches||0))*1800000+Number(x.rep||0)*60000);}
+ async function runBusinessBotCycle(){const q=await pool.query('SELECT id,company,strategy,state FROM business_game.business_game_bots');for(const row of q.rows){const x=row.state||{};const style={growth:1.18,balanced:1.0,innovation:1.12,aggressive:1.28,industrial:1.08}[row.strategy]||1;const revenue=Math.floor((190000+Number(x.staffCount||0)*92000+Number(x.sectorValue||0)*.045+Number(x.branches||0)*175000)*style);const expense=Math.floor(Number(x.staffCount||0)*57000+Number(x.branches||0)*82000+Number(x.office||1)*18000);const profit=revenue-expense;x.cash=Math.max(0,Number(x.cash||0)+profit);x.totalRev=Number(x.totalRev||0)+revenue;x.totalExp=Number(x.totalExp||0)+expense;x.day=Number(x.day||1)+1;if(Math.random()<.22&&x.cash>1800000){x.staffCount=Math.min(30,Number(x.staffCount||0)+1);x.cash-=350000;}if(Math.random()<.13&&x.cash>2600000){const investment=Math.floor(350000+Math.random()*650000);x.sectorValue=Number(x.sectorValue||0)+investment;x.cash-=investment;}if(Math.random()<.07&&x.cash>5500000){x.branches=Number(x.branches||0)+1;x.cash-=3500000;}if(Math.random()<.18)x.rep=Math.min(100,Number(x.rep||0)+1);await pool.query('UPDATE business_game.business_game_bots SET state=$1::jsonb,updated_at=NOW() WHERE id=$2',[JSON.stringify(x),row.id]);}}
+ app.get('/api/business/leaderboard',async(_req,res)=>{try{const [players,bots]=await Promise.all([pool.query('SELECT p.username,s.state FROM business_game.accounts p JOIN business_game.business_game_saves s ON s.player_id=p.id'),pool.query('SELECT bot_key,company,strategy,state FROM business_game.business_game_bots')]);const rows=[];for(const p of players.rows){const x=p.state||{};rows.push({name:String(x.company||p.username).slice(0,80),owner:p.username,type:'player',worth:businessRankValue(x),revenue:Number(x.totalRev||0),profit:Number(x.totalRev||0)-Number(x.totalExp||0),reputation:Number(x.rep||0)});}for(const b of bots.rows){const x=b.state||{};rows.push({name:b.company,owner:'BOT',type:'bot',strategy:b.strategy,worth:businessRankValue(x),revenue:Number(x.totalRev||0),profit:Number(x.totalRev||0)-Number(x.totalExp||0),reputation:Number(x.rep||0)});}rows.sort((a,b)=>b.worth-a.worth);res.set('Cache-Control','no-store');res.json({ok:true,updatedAt:new Date().toISOString(),entries:rows.slice(0,50)});}catch(e){console.error('BUSINESS_LEADERBOARD_ERROR',e.message);res.status(500).json({error:'Không tải được bảng xếp hạng.'});}});
+app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
+app.use((err,req,res,next)=>{
+ if(res.headersSent)return next(err);
+ const status=err.status===413?413:(Number.isInteger(err.status)&&err.status>=400&&err.status<600?err.status:500);
+ if(status>=500)console.error('HTTP_UNHANDLED_ERROR',req.method,req.path,err);
+ res.status(status).json({error:status===413?'Dữ liệu gửi lên quá lớn.':status>=500?'Máy chủ gặp lỗi. Vui lòng thử lại sau.':(err.message||'Yêu cầu không hợp lệ.')});
+});
+async function runStartupDiagnostics(){
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN READ ONLY');
+  const tables=await c.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name");
+  const tableNames=tables.rows.map(r=>r.table_name);
+  const playerStats=tableNames.includes('players')
+   ? (await c.query("SELECT COUNT(*)::int AS players,COUNT(*) FILTER(WHERE is_bot=true)::int AS bots,COUNT(*) FILTER(WHERE balance<0 OR bank_balance<0)::int AS negative_wallets,COUNT(*) FILTER(WHERE locked=true)::int AS locked FROM players")).rows[0]
+   : {error:'players table missing'};
+  const walletTables=await c.query("SELECT table_name FROM information_schema.columns WHERE table_schema='public' AND column_name='balance' AND table_name LIKE '%wallet%' ORDER BY table_name");
+  const negativeWallets=[];
+  for(const row of walletTables.rows){
+   const table=row.table_name;
+   const q=await c.query('SELECT COUNT(*)::int AS n FROM '+ '"'+table.replace(/"/g,'""') +'"' +' WHERE balance<0');
+   if(q.rows[0].n)negativeWallets.push({table,count:q.rows[0].n});
+  }
+  await c.query('COMMIT');
+  console.log('STARTUP_DB_DIAGNOSTICS',JSON.stringify({tableCount:tableNames.length,tables:tableNames,players:playerStats,negativeGameWallets:negativeWallets,checkedAt:new Date().toISOString()}));
+ }catch(e){try{await c.query('ROLLBACK')}catch(_){}console.error('STARTUP_DB_DIAGNOSTICS_FAILED',e.message);}
+ finally{c.release();}
+}
+(async()=>{try{if(process.env.DATABASE_URL){await init();if(process.env.MILITARY_MODE==='true'){await runMilitaryBotCycle();setInterval(()=>runMilitaryBotCycle().catch(e=>console.error('MILITARY_BOT_TIMER_ERROR',e)),5*60*1000);}else{await startBigWinListener();await runStartupDiagnostics();setInterval(()=>runBotCycle().catch(e=>console.error('BOT_TIMER_ERROR',e)),10000);setInterval(()=>runBusinessBotCycle().catch(e=>console.error('BUSINESS_BOT_TIMER_ERROR',e)),60000);setInterval(()=>settleNumberDraws().catch(e=>console.error('NUMBER_DRAW_TIMER_ERROR',e)),3000);}}else console.warn('DATABASE_URL is not set; API will be unavailable until the database is linked.');server.listen(PORT,'0.0.0.0',()=>console.log('Tycoonverse listening on '+PORT));}catch(e){console.error('Database initialization failed',e);process.exit(1);}})();
+ THEN (s.state->>'bank')::numeric ELSE 0 END::text AS bank_balance,a.created_at FROM business_game.accounts a LEFT JOIN business_game.business_game_saves s ON s.player_id=a.id ORDER BY a.id");res.json({ok:true,players:q.rows});}catch(e){console.error('BUSINESS_ADMIN_PLAYERS_ERROR',e.message);res.status(500).json({error:'Không tải được danh sách tài khoản doanh nghiệp'});}});
  app.get('/api/business/me',businessAuth,async(req,res)=>{res.set('Cache-Control','no-store');res.json({user:{id:req.user.id,username:req.user.username,display_name:req.user.display_name,email:req.user.email,role:req.user.role}});});
  app.get('/api/business/save',businessAuth,async(req,res)=>{
   try{
