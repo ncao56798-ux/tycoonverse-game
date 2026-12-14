@@ -163,6 +163,29 @@ body{background:#071d31;color:#f4f8fb;font-family:Inter,-apple-system,BlinkMacSy
 .manager-progress{height:9px;background:#dcebed;border-radius:20px;overflow:hidden;margin-top:7px}.manager-progress i{display:block;height:100%;background:linear-gradient(90deg,#16b99b,#8bd65d);border-radius:20px}
 .manager-log{max-height:125px;overflow:auto;font-size:12px;color:#45616b}.manager-log p{padding:6px 0;border-bottom:1px solid #e5eff0;margin:0}
 @media(max-width:700px){.manager-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.manager-card{padding:10px}}
+
+/* Resort expansion systems */
+.facility-intro{color:#c8e8f7;font-size:13px;line-height:1.5}
+.facility-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0}
+.facility-stats .manager-card{background:#0b3455;border:1px solid #4c7b99;border-radius:13px;padding:11px}
+.facility-stats small{display:block;color:#b6d9eb;font-size:10px;font-weight:800}
+.facility-stats b{display:block;margin-top:5px;font-size:18px}
+.facility-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.facility-card{background:linear-gradient(145deg,#174968,#0a2d4c);border:1px solid #5b8aa4;border-radius:15px;padding:13px;min-width:0}
+.facility-card.locked{filter:saturate(.65);border-style:dashed}
+.facility-card .facility-icon{font-size:30px;float:right}
+.facility-card h4{margin:0 0 6px;font-size:15px}
+.facility-card p{font-size:12px;color:#c4dfed;min-height:34px;margin:5px 0}
+.facility-card small{display:block;color:#9ed5ed;margin:5px 0}
+.facility-card button,.facility-control-card button{background:linear-gradient(110deg,#ffe89a,#f6b43c);color:#49300b;border-radius:9px;padding:8px 10px;font-weight:850;margin:5px 5px 0 0;font-size:12px}
+.facility-management{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.facility-control-card,.facility-ledger{background:#0b2b49;border:1px solid #456c85;border-radius:14px;padding:12px}
+.facility-control-card h4,.facility-ledger h4{margin:0 0 7px}
+.facility-control-card p{font-size:12px;color:#c4dce9;min-height:35px}
+.facility-ledger{margin-top:12px}.facility-ledger #facilityLog{font-size:12px;color:#d5edf8;line-height:1.7}
+.facility-ledger #facilityLog p{margin:3px 0;border-bottom:1px solid #ffffff18;padding:4px 0}
+@media(max-width:700px){.facility-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.facility-grid,.facility-management{grid-template-columns:1fr}.facility-card p{min-height:0}}
+
 </style><style>
 .hotel-lobby{background:linear-gradient(135deg,#153f50,#247c83 58%,#e2bd83);border-radius:18px;padding:18px;color:#fff;box-shadow:0 12px 28px #123c4a22;margin:14px 0}
 .hotel-lobby .lobby-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
@@ -209,7 +232,7 @@ body{background:#071d31;color:#f4f8fb;font-family:Inter,-apple-system,BlinkMacSy
 @media(max-width:600px){.guest-request{grid-template-columns:1fr}.guest-actions{justify-content:flex-start}}
 </style></head><body><div class="game">
 <header class="topbar"><div class="brand">🏝️ THẾ GIỚI<br>BIỂN XANH</div><div class="profile"><div class="avatar">🧑🏻‍💼</div><div><b id="playerName">bubu</b><small>Lv. <span id="level">15</span> · <span id="xp">72%</span></small></div></div><div class="resource"><span>🪙</span><b id="coins">12.450.000.000</b> <span>＋</span></div><div class="resource"><span>💎</span><b id="gems">850.000</b> <span>＋</span></div><div class="resource"><span>⚡</span><b id="energy">120/120</b></div><div class="topactions"><button class="topicon" onclick="showPanel('event')"><strong>🎁</strong>Sự kiện</button><button class="topicon" onclick="showPanel('rank')"><strong>🏆</strong>BXH</button><button class="topicon" onclick="showPanel('mail')"><strong>✉️</strong>Hộp thư</button><button class="topicon" onclick="showPanel('settings')"><strong>⚙️</strong>Cài đặt</button></div></header>
-<div class="layout"><aside class="side"><nav class="nav" id="nav"><button class="active" data-tab="overview">🏠 Tổng quan</button><button data-tab="resort">🌴 Khu du lịch</button><button data-tab="vehicles">🛥️ Phương tiện</button><button data-tab="fishing">🐟 Câu cá</button><button data-tab="explore">🧭 Khám phá</button><button data-tab="missions">📋 Nhiệm vụ</button><button data-tab="staff">👥 Nhân viên</button><button data-tab="shop">🛒 Cửa hàng</button><button data-tab="bank">🏦 Ngân hàng</button><button data-tab="rank">🏆 Bảng xếp hạng</button><button data-tab="guild">🚩 Bang hội</button><button data-tab="help">❔ Trợ giúp</button></nav></aside>
+<div class="layout"><aside class="side"><nav class="nav" id="nav"><button class="active" data-tab="overview">🏠 Tổng quan</button><button data-tab="resort">🌴 Khu du lịch</button><button data-tab="resort_facilities">🏝️ Tiện ích resort</button><button data-tab="vehicles">🛥️ Phương tiện</button><button data-tab="fishing">🐟 Câu cá</button><button data-tab="explore">🧭 Khám phá</button><button data-tab="missions">📋 Nhiệm vụ</button><button data-tab="staff">👥 Nhân viên</button><button data-tab="shop">🛒 Cửa hàng</button><button data-tab="bank">🏦 Ngân hàng</button><button data-tab="rank">🏆 Bảng xếp hạng</button><button data-tab="guild">🚩 Bang hội</button><button data-tab="help">❔ Trợ giúp</button></nav></aside>
 <main class="maincol"><section class="hero"><svg class="island-art" viewBox="0 0 1200 440" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Đảo nhiệt đới với biển xanh, bãi cát, khách sạn và thuyền"><defs><linearGradient id="skyG" x2="0" y2="1"><stop stop-color="#4dbde9"/><stop offset="1" stop-color="#d1f5f2"/></linearGradient><linearGradient id="seaG" x2="0" y2="1"><stop stop-color="#45d4dc"/><stop offset=".45" stop-color="#129ebd"/><stop offset="1" stop-color="#075f91"/></linearGradient><linearGradient id="sandG" x2="0" y2="1"><stop stop-color="#ffe6b1"/><stop offset="1" stop-color="#d6a66d"/></linearGradient><linearGradient id="hotelG" x2="0" y2="1"><stop stop-color="#fff9e9"/><stop offset="1" stop-color="#b9d5dc"/></linearGradient><filter id="shadow"><feGaussianBlur stdDeviation="7"/></filter></defs><rect width="1200" height="440" fill="url(#skyG)"/><circle cx="930" cy="90" r="47" fill="#fff3b0" opacity=".95"/><circle cx="930" cy="90" r="72" fill="#fff3b0" opacity=".2"/><g fill="#fff" opacity=".68"><ellipse cx="205" cy="95" rx="65" ry="18"/><ellipse cx="248" cy="82" rx="42" ry="26"/><ellipse cx="282" cy="98" rx="58" ry="17"/><ellipse cx="700" cy="62" rx="45" ry="14"/><ellipse cx="735" cy="51" rx="32" ry="21"/><ellipse cx="770" cy="66" rx="48" ry="13"/></g><path d="M0 235 Q150 205 310 230 T630 218 T930 230 T1200 210 V440 H0Z" fill="#5eae77"/><path d="M0 274 Q170 228 340 263 T700 254 T1000 260 T1200 245 V440 H0Z" fill="#247c57"/><path d="M0 316 Q200 275 380 307 T760 293 T1200 290 V440 H0Z" fill="url(#seaG)"/><path d="M0 360 Q180 336 350 360 T700 351 T1000 356 T1200 345" stroke="#c7fbf2" stroke-width="5" opacity=".55" fill="none"/><path d="M0 402 Q180 379 350 399 T700 392 T1000 396 T1200 387" stroke="#b9f7ef" stroke-width="3" opacity=".42" fill="none"/><path d="M0 440 Q190 400 400 421 Q610 440 770 405 Q980 360 1200 394 V440Z" fill="url(#sandG)"/><ellipse cx="620" cy="337" rx="190" ry="22" fill="#003c55" opacity=".22" filter="url(#shadow)"/><g transform="translate(570 145)"><rect x="0" y="38" width="220" height="148" rx="8" fill="url(#hotelG)" stroke="#668e9d" stroke-width="5"/><path d="M-12 42 L110 -10 L232 42Z" fill="#d77e56" stroke="#a9563d" stroke-width="5"/><rect x="82" y="115" width="52" height="71" rx="4" fill="#5d8291"/><g fill="#4f9fbd" stroke="#fff" stroke-width="5"><rect x="22" y="65" width="35" height="36" rx="3"/><rect x="77" y="65" width="35" height="36" rx="3"/><rect x="145" y="65" width="35" height="36" rx="3"/></g><path d="M22 82h35 M94 65v36 M145 82h35" stroke="#eafaff" stroke-width="3"/></g><g transform="translate(920 190)"><path d="M0 160 Q-5 80 35 20 Q45 5 55 18 Q40 72 50 160Z" fill="#8b5c35"/><g fill="#1f8059"><path d="M45 30 Q-20 -10 -70 5 Q-20 48 45 42Z"/><path d="M48 28 Q60 -30 115 -36 Q105 18 48 40Z"/><path d="M45 24 Q20 -45 55 -70 Q83 -10 52 34Z"/><path d="M42 35 Q-10 40 -40 92 Q15 80 48 48Z"/><path d="M50 35 Q100 35 135 78 Q78 76 48 48Z"/></g></g><g transform="translate(160 220)"><path d="M0 100 Q-4 48 23 8 Q30 -2 37 8 Q23 55 35 100Z" fill="#95643b"/><g fill="#27875b"><path d="M28 22 Q-25 -8 -64 18 Q-17 52 32 35Z"/><path d="M31 19 Q43 -29 88 -31 Q82 15 35 32Z"/><path d="M26 18 Q4 -35 33 -53 Q56 -7 31 29Z"/></g></g><g transform="translate(330 338)"><path d="M0 0 L145 0 L122 38 L25 38Z" fill="#fff0d3"/><path d="M12 2 L130 2 L115 18 L30 18Z" fill="#d55e4e"/><path d="M75 -70 L75 0" stroke="#fff" stroke-width="5"/><path d="M72 -65 L72 -5 L27 -5Z" fill="#fff" opacity=".95"/><path d="M80 -58 L80 -5 L119 -5Z" fill="#f5c65d"/></g><g transform="translate(890 330)"><path d="M0 0 L112 0 L94 27 L20 27Z" fill="#fff0d3"/><path d="M12 2 L100 2 L88 12 L25 12Z" fill="#d65f4d"/><path d="M55 -40 L55 0" stroke="#fff" stroke-width="4"/><path d="M52 -38 L52 -4 L25 -4Z" fill="#fff"/></g><g fill="#fff" opacity=".55"><path d="M75 296q40 -12 75 0" stroke="#fff" stroke-width="3" fill="none"/><path d="M780 305q55 -12 110 0" stroke="#fff" stroke-width="3" fill="none"/><path d="M1030 280q35 -8 70 0" stroke="#fff" stroke-width="3" fill="none"/></g><g class="moving-cloud"><animateTransform attributeName="transform" type="translate" values="-30 0;35 0;-30 0" dur="28s" repeatCount="indefinite"/><ellipse cx="180" cy="130" rx="45" ry="13" fill="#fff" opacity=".45"/><ellipse cx="215" cy="119" rx="32" ry="20" fill="#fff" opacity=".45"/><ellipse cx="247" cy="132" rx="43" ry="12" fill="#fff" opacity=".45"/></g><g class="moving-boat"><animateTransform attributeName="transform" type="translate" values="0 0;22 -4;0 0;-18 3;0 0" dur="12s" repeatCount="indefinite"/><path d="M735 324 L865 324 L842 350 L760 350Z" fill="#fff4df" stroke="#9a624e" stroke-width="4"/><path d="M800 260 L800 324" stroke="#fff" stroke-width="5"/><path d="M796 265 L796 316 L752 316Z" fill="#fff"/><path d="M806 276 L806 316 L846 316Z" fill="#f4c75f"/></g><g class="walkers"><g><animateTransform attributeName="transform" type="translate" values="0 0;150 0;0 0" dur="24s" repeatCount="indefinite"/><circle cx="240" cy="365" r="8" fill="#9b6043"/><path d="M240 374v25m0 -16l-11 10m11 -10l10 9m-10 7l-9 12m9 -12l9 12" stroke="#123e57" stroke-width="6" stroke-linecap="round"/><circle cx="270" cy="370" r="7" fill="#d89b70"/><path d="M270 378v22m0 -14l-9 8m9 -8l9 8m-9 6l-7 11m7 -11l8 11" stroke="#f4f0df" stroke-width="5" stroke-linecap="round"/></g><g><animateTransform attributeName="transform" type="translate" values="0 0;-105 0;0 0" dur="29s" repeatCount="indefinite"/><circle cx="1000" cy="372" r="8" fill="#b97a55"/><path d="M1000 381v24m0 -15l-10 9m10 -9l10 8m-10 7l-8 12m8 -12l9 12" stroke="#e9f2f3" stroke-width="6" stroke-linecap="round"/><circle cx="1030" cy="374" r="7" fill="#8e5941"/><path d="M1030 382v22m0 -14l-9 8m9 -8l9 8m-9 6l-7 11m7 -11l8 11" stroke="#1b526b" stroke-width="5" stroke-linecap="round"/></g></g><g class="sea-birds" fill="#fff"><path d="M450 170q14 -16 28 0q14 -16 28 0" fill="none" stroke="#fff" stroke-width="4" opacity=".8"><animate attributeName="opacity" values=".2;.9;.2" dur="3s" repeatCount="indefinite"/></path><path d="M520 190q10 -12 20 0q10 -12 20 0" fill="none" stroke="#fff" stroke-width="3" opacity=".65"/></g></svg><div class="hero-title" id="heroTitle">ĐẢO NGỌC <small>· KHU NGHỈ DƯỠNG 5 SAO</small></div><div class="weather">☀ 30°C <span>·</span> Biển êm</div><div class="hero-bottom"><span>✦ KHU DU LỊCH CAO CẤP</span><span>📍 VỊNH SAN HÔ · VIỆT NAM</span></div></section>
 
 <section class="panel" id="livingIslandPanel">
@@ -262,8 +285,6 @@ body{background:#071d31;color:#f4f8fb;font-family:Inter,-apple-system,BlinkMacSy
   <div class="lobby-scene"><div class="frontdesk">🛎️<div style="font-size:13px;font-weight:800">QUẦY LỄ TÂN</div><div style="font-size:11px">Xin kính chào quý khách</div></div></div>
   <div class="lobby-actions">
    <button onclick="showPanel('hotel_schedule')">📅 Xem lịch khách thuê</button>
-   <button onclick="hotelQuickCheckin()">🛎️ Nhận phòng khách chờ</button>
-   <button onclick="hotelQuickCheckout()">🧳 Làm thủ tục trả phòng</button>
   </div>
  </div>
  <div class="guest-auto-note">
@@ -304,6 +325,26 @@ body{background:#071d31;color:#f4f8fb;font-family:Inter,-apple-system,BlinkMacSy
   </div>
  </div>
 </section>
+
+<section class="panel" id="resortFacilities">
+ <div class="staffhead"><h3>🏝️ MỞ RỘNG KHU NGHỈ DƯỠNG</h3><span class="up" id="facilityStatus">ĐANG QUẢN LÝ</span></div>
+ <p class="facility-intro">Xây dựng và vận hành từng khu dịch vụ. Khách NPC sẽ tự sử dụng các tiện ích đã mở; doanh thu và chi phí được ghi vào sổ resort riêng.</p>
+ <div class="facility-stats">
+  <div class="manager-card"><small>🏗️ CÔNG TRÌNH ĐÃ MỞ</small><b id="facilityBuilt">2/8</b></div>
+  <div class="manager-card"><small>👥 NHÂN VIÊN RESORT</small><b id="facilityStaff">8</b></div>
+  <div class="manager-card"><small>📦 VẬT TƯ KHO</small><b id="facilityStock">100%</b></div>
+  <div class="manager-card"><small>⚡ ĐIỆN · 💧 NƯỚC</small><b id="facilityUtilities">Ổn định</b></div>
+ </div>
+ <div class="facility-grid" id="facilityGrid"></div>
+ <div class="facility-management">
+  <div class="facility-control-card"><h4>👥 NHÂN SỰ & PHÂN CA</h4><p id="facilityStaffDetail">Nhân viên được phân công tự vận hành các khu dịch vụ.</p><button onclick="resortHireRole()">＋ Tuyển nhân viên chuyên môn · 650.000 đ</button><button onclick="resortTrainStaff()">🎓 Đào tạo nhân viên · 300.000 đ</button></div>
+  <div class="facility-control-card"><h4>📦 KHO HÀNG & VẬT TƯ</h4><p>Thực phẩm, đồ uống, khăn, vật tư vệ sinh và nhiên liệu.</p><b id="facilityInventory">Tồn kho: 100%</b><button onclick="resortRestock()">📦 Nhập kho vật tư · 1.000.000 đ</button></div>
+  <div class="facility-control-card"><h4>⚡ HẠ TẦNG & BẢO TRÌ</h4><p id="facilityInfraDetail">Điện, nước, vệ sinh và bảo trì công trình.</p><button onclick="resortMaintain()">🧰 Bảo trì toàn khu · 800.000 đ</button><button onclick="resortUpgradeUtilities()">⚡ Nâng cấp điện nước · 5.000.000 đ</button></div>
+  <div class="facility-control-card"><h4>📣 MARKETING & ĐÁNH GIÁ</h4><p id="facilityMarketingDetail">Thu hút thêm khách và cải thiện danh tiếng.</p><button onclick="resortMarketing()">📣 Chạy chiến dịch quảng bá · 2.000.000 đ</button><button onclick="resortReviewBoost()">⭐ Chăm sóc khách hàng · 500.000 đ</button></div>
+ </div>
+ <div class="facility-ledger"><div class="staffhead"><h4>📒 NHẬT KÝ VẬN HÀNH & DOANH THU</h4><b id="facilityNet">0 đ</b></div><div id="facilityLog">Resort sẵn sàng mở rộng.</div></div>
+</section>
+
 <section class="overview"><div class="metric"><small>💰 DOANH THU / NGÀY</small><b id="revenue">258.750.000 đ</b><small class="up">▲ +15%</small></div><div class="metric"><small>👥 KHÁCH THAM QUAN</small><b id="visitors">12.480</b><small class="up">▲ +20%</small></div><div class="metric"><small>⭐ DANH TIẾNG</small><b id="fame">2.580</b><small class="up">▲ +10%</small></div><div class="metric"><small>🏨 KHU NGHỈ DƯỠNG</small><b id="resorts">5 sao</b><small class="up">Đang hoạt động</small></div></section>
 <section class="panel"><div class="staffhead"><h3>👥 Nhân viên đang làm việc (<span id="staffCount">8</span>/10)</h3><span class="up">🟢 Đang hoạt động</span></div><div class="staffgrid" id="staffGrid"></div><button class="gold" style="margin-top:10px" onclick="showPanel('staff')">Xem toàn bộ nhân viên »</button></section>
 <section class="panel"><h3>🌊 Hoạt động nổi bật</h3><div class="quick"><button onclick="act('cano')"><span>🚤</span>Lái Cano</button><button onclick="act('jetski')"><span>🛵</span>Mô tô nước</button><button onclick="act('dive')"><span>🤿</span>Lặn biển</button><button onclick="act('fish')"><span>🎣</span>Câu cá</button><button onclick="act('treasure')"><span>🧰</span>Tìm kho báu</button><button onclick="act('build')"><span>🏡</span>Xây dựng</button></div></section><section class="panel" id="tabPanel"><h3>🏝️ Chào mừng đến Đảo Ngọc!</h3><p>Hãy điều hành khu nghỉ dưỡng, khám phá đại dương và phát triển hòn đảo của bạn.</p></section></main>
@@ -535,4 +576,102 @@ setInterval(()=>{
  render();
  setInterval(render,12000);
 })();
+
+/* Expanded resort operations: pools, spa, marine activities, retail, transport, infrastructure */
+(function(){
+ const r=state.resort;
+ r.facilities=Object.assign({pool:1,spa:0,watersports:0,bar:0,transport:0,garden:1,staffTraining:0,stock:100,power:100,water:100,maintenance:100,marketing:0,facilityRevenue:0,facilityCosts:0,facilityLog:['🌴 Trung tâm điều hành đã sẵn sàng.']},r.facilities||{});
+ const f=r.facilities;
+ const defs=[
+  {id:'pool',name:'Hồ bơi & công viên nước',icon:'🏊',desc:'Hồ bơi gia đình, hồ trẻ em, cầu trượt và cứu hộ.',cost:18000000,rev:185000,upkeep:38000,role:'Nhân viên hồ bơi / cứu hộ'},
+  {id:'spa',name:'Spa & chăm sóc sức khỏe',icon:'💆',desc:'Massage, xông hơi, chăm sóc da và phòng thư giãn.',cost:26000000,rev:240000,upkeep:52000,role:'Kỹ thuật viên spa'},
+  {id:'watersports',name:'Trung tâm thể thao biển',icon:'🚤',desc:'Kayak, mô tô nước, lặn biển và tour ngắm san hô.',cost:32000000,rev:320000,upkeep:78000,role:'Hướng dẫn viên biển'},
+  {id:'bar',name:'Beach bar & cà phê',icon:'🍹',desc:'Đồ uống, cà phê, quầy bar và chỗ ngắm hoàng hôn.',cost:15000000,rev:195000,upkeep:44000,role:'Pha chế / phục vụ'},
+  {id:'transport',name:'Xe điện & bãi đỗ xe',icon:'🛺',desc:'Xe điện đưa đón khách, bãi đỗ và trạm sạc.',cost:22000000,rev:125000,upkeep:35000,role:'Tài xế xe điện'},
+  {id:'garden',name:'Vườn cảnh quan & sân chơi',icon:'🌳',desc:'Vườn nhiệt đới, sân chơi trẻ em và lối dạo bộ.',cost:9000000,rev:65000,upkeep:18000,role:'Nhân viên cảnh quan'}
+ ];
+ const fmt=n=>money(Math.round(n));
+ function log(s){f.facilityLog.unshift(s);f.facilityLog=f.facilityLog.slice(0,8);render();}
+ function render(){
+  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
+  const built=defs.filter(x=>(f[x.id]||0)>0).length+2;
+  set('facilityBuilt',built+'/8');set('facilityStaff',state.staff.length);
+  set('facilityStock',Math.round(f.stock)+'%');set('facilityUtilities',Math.min(f.power,f.water)>=60?'Ổn định':'Cần bổ sung');
+  set('facilityStaffDetail',state.staff.length+' nhân viên · '+(state.staff.length>=12?'Nhân lực tương đối đầy đủ':'Nên tuyển thêm nhân viên chuyên môn')+'. Đào tạo: '+f.staffTraining+' cấp.');
+  set('facilityInventory','Tồn kho: '+Math.round(f.stock)+'%');
+  set('facilityInfraDetail','Điện '+Math.round(f.power)+'% · Nước '+Math.round(f.water)+'% · Bảo trì '+Math.round(f.maintenance)+'%.');
+  set('facilityMarketingDetail','Chiến dịch quảng bá cấp '+f.marketing+' · Danh tiếng resort '+state.fame+'.');
+  set('facilityNet',fmt(f.facilityRevenue-f.facilityCosts)+' đ');
+  const grid=document.getElementById('facilityGrid');
+  if(grid)grid.innerHTML=defs.map(x=>{
+   const lv=f[x.id]||0,price=Math.round(x.cost*(lv?0.72:1)*(1+lv*.38)),active=lv>0;
+   return '<article class="facility-card '+(active?'':'locked')+'"><span class="facility-icon">'+x.icon+'</span><h4>'+x.name+'</h4><p>'+x.desc+'</p><small>'+ (active?'🟢 ĐANG HOẠT ĐỘNG · CẤP '+lv:'🔒 CHƯA XÂY DỰNG')+' · '+x.role+'</small><small>Doanh thu dự kiến: '+fmt(x.rev*(lv||1))+' đ / chu kỳ · Bảo trì: '+fmt(x.upkeep*(lv||1))+' đ</small><button onclick="resortBuildFacility(\''+x.id+'\')">'+(active?'⬆ Nâng cấp · ':'🏗️ Xây dựng · ')+fmt(price)+' đ</button></article>';
+  }).join('');
+  const l=document.getElementById('facilityLog');if(l)l.innerHTML=f.facilityLog.map(x=>'<p>'+x+'</p>').join('');
+ }
+ window.resortBuildFacility=function(id){
+  const x=defs.find(z=>z.id===id);if(!x)return;
+  const lv=f[id]||0,price=Math.round(x.cost*(lv?0.72:1)*(1+lv*.38));
+  if(lv>=5)return toast('Công trình đã đạt cấp tối đa 5.');
+  if(state.coins<price)return toast('Không đủ tiền xây dựng / nâng cấp.');
+  state.coins-=price;f[id]=lv+1;f.maintenance=Math.max(40,f.maintenance-3);r.totalCost=(r.totalCost||0)+price;f.facilityCosts+=price;
+  save();log((lv?'⬆ Đã nâng cấp ':'🏗️ Đã xây dựng ')+x.name+' lên cấp '+f[id]+'.');toast('Đã hoàn tất '+x.name+'.');
+ };
+ window.resortHireRole=function(){
+  if(state.coins<650000)return toast('Không đủ tiền tuyển nhân viên.');
+  if(state.staff.length>=30)return toast('Đội ngũ đã đạt giới hạn 30 người.');
+  const roles=['Nhân viên hồ bơi / cứu hộ','Kỹ thuật viên spa','Hướng dẫn viên biển','Pha chế / phục vụ','Tài xế xe điện','Nhân viên cảnh quan','Nhân viên kho','Kỹ thuật điện nước'];
+  const names=['Khánh','Phương','Đạt','Ngọc','Tuấn','Hương','Long','My','Dũng','Thư'];
+  const role=roles[Math.floor(Math.random()*roles.length)],name=names[Math.floor(Math.random()*names.length)];
+  state.coins-=650000;state.staff.push([name,role,'🧑‍🔧',75]);r.totalCost=(r.totalCost||0)+650000;save();log('👥 Tuyển '+name+' vào vị trí '+role+'.');toast('Đã tuyển nhân viên mới.');
+ };
+ window.resortTrainStaff=function(){
+  if(state.coins<300000)return toast('Không đủ tiền đào tạo.');
+  if(!state.staff.length)return toast('Chưa có nhân viên để đào tạo.');
+  state.coins-=300000;f.staffTraining=Math.min(10,f.staffTraining+1);state.staff.forEach(s=>s[3]=Math.min(100,(s[3]||70)+2));
+  r.totalCost=(r.totalCost||0)+300000;save();log('🎓 Đã đào tạo đội ngũ. Hiệu suất được cải thiện.');toast('Đào tạo hoàn tất.');
+ };
+ window.resortRestock=function(){
+  if(state.coins<1000000)return toast('Không đủ tiền nhập kho.');
+  state.coins-=1000000;f.stock=100;r.totalCost=(r.totalCost||0)+1000000;f.facilityCosts+=1000000;save();log('📦 Đã nhập đầy kho thực phẩm và vật tư.');toast('Kho đã được bổ sung.');
+ };
+ window.resortMaintain=function(){
+  if(state.coins<800000)return toast('Không đủ tiền bảo trì.');
+  state.coins-=800000;f.maintenance=100;f.power=Math.max(f.power,85);f.water=Math.max(f.water,85);r.totalCost=(r.totalCost||0)+800000;f.facilityCosts+=800000;save();log('🧰 Hoàn tất bảo trì toàn khu.');toast('Hạ tầng đã được bảo trì.');
+ };
+ window.resortUpgradeUtilities=function(){
+  if(state.coins<5000000)return toast('Không đủ tiền nâng cấp hạ tầng.');
+  state.coins-=5000000;f.power=100;f.water=100;f.maintenance=Math.max(f.maintenance,90);r.totalCost=(r.totalCost||0)+5000000;f.facilityCosts+=5000000;save();log('⚡ Nâng cấp hệ thống điện, nước và trạm kỹ thuật.');toast('Hạ tầng điện nước đã nâng cấp.');
+ };
+ window.resortMarketing=function(){
+  if(state.coins<2000000)return toast('Không đủ tiền quảng bá.');
+  state.coins-=2000000;f.marketing=Math.min(20,f.marketing+1);state.visitors+=Math.floor(250+Math.random()*350);state.fame+=15;r.totalCost=(r.totalCost||0)+2000000;f.facilityCosts+=2000000;save();log('📣 Chiến dịch marketing thu hút khách mới.');toast('Chiến dịch quảng bá thành công.');
+ };
+ window.resortReviewBoost=function(){
+  if(state.coins<500000)return toast('Không đủ tiền chăm sóc khách.');
+  state.coins-=500000;r.satisfaction=Math.min(100,(r.satisfaction||80)+3);state.fame+=5;r.totalCost=(r.totalCost||0)+500000;f.facilityCosts+=500000;save();log('⭐ Đội chăm sóc khách hàng xử lý phản hồi tích cực.');toast('Độ hài lòng đã tăng.');
+ };
+ function operationTick(){
+  const levels=defs.reduce((a,x)=>a+(f[x.id]||0),0);
+  const demand=(0.65+Math.min(0.35,(state.visitors||0)/50000))*(0.8+(f.marketing||0)*.025);
+  const serviceRevenue=Math.round(defs.reduce((a,x)=>a+x.rev*(f[x.id]||0),0)*demand*(f.stock>10?1:f.stock/10)*Math.min(f.power,f.water,f.maintenance)/100);
+  const wages=state.staff.length*6500;
+  const upkeep=Math.round(defs.reduce((a,x)=>a+x.upkeep*(f[x.id]||0),0));
+  const infra=Math.round(12000+levels*1800);
+  const cost=wages+upkeep+infra;
+  const net=serviceRevenue-cost;
+  f.facilityRevenue+=serviceRevenue;f.facilityCosts+=cost;r.totalRevenue=(r.totalRevenue||0)+serviceRevenue;r.totalCost=(r.totalCost||0)+cost;
+  r.revenueToday=(r.revenueToday||0)+serviceRevenue;r.costToday=(r.costToday||0)+cost;state.coins=Math.max(0,state.coins+net);
+  f.stock=Math.max(0,f.stock-Math.max(1,levels*.45));f.power=Math.max(25,f.power-0.35-levels*.03);f.water=Math.max(25,f.water-0.25-levels*.025);f.maintenance=Math.max(25,f.maintenance-0.18-levels*.02);
+  if(f.stock<15||f.power<40||f.water<40||f.maintenance<40)r.satisfaction=Math.max(35,(r.satisfaction||80)-1);
+  else if(serviceRevenue>cost&&Math.random()<.12)r.satisfaction=Math.min(100,(r.satisfaction||80)+1);
+  save();render();
+ }
+ render();
+ setInterval(operationTick,30000);
+ setInterval(()=>{if(document.getElementById('resortFacilities'))render();},15000);
+ const originalShowPanel=window.showPanel;
+ window.showPanel=function(tab){if(tab==='resort_facilities'){document.getElementById('resortFacilities')?.scrollIntoView({behavior:'smooth',block:'start'});render();return;}return originalShowPanel(tab);};
+})();
+
 </script></body></html>
