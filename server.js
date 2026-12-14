@@ -961,7 +961,7 @@ socket.on('disconnect',()=>{sockets.delete(socket.id);getPresence().then(p=>io.e
  app.post('/api/business/register',async(req,res)=>{
   try{let {username,email,password}=req.body||{};username=String(username||'').trim().toLowerCase();email=String(email||'').trim().toLowerCase();
    if(!/^[a-zA-Z0-9_]{3,24}$/.test(username))return res.status(400).json({error:'Tên tài khoản phải từ 3-24 ký tự, chỉ gồm chữ không dấu, số và dấu _'});
-   if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email.length>160)return res.status(400).json({error:'Email không hợp lệ'});
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>160)return res.status(400).json({error:'Email không hợp lệ'});
    if(typeof password!=='string'||password.length<8||password.length>72)return res.status(400).json({error:'Mật khẩu phải từ 8 đến 72 ký tự'});
    const hash=await bcrypt.hash(password,10);const q=await pool.query("INSERT INTO business_game.accounts(username,email,password_hash,display_name,role) VALUES($1,$2,$3,$1,'player') RETURNING id,username,email,display_name,role,balance::text AS balance,bank_balance::text AS bank_balance",[username,email,hash]);
    const user=q.rows[0],token=jwt.sign({id:user.id,username:user.username,role:user.role,scope:'business-game'},JWT_SECRET,{expiresIn:'30d'});res.status(201).json({ok:true,token,user});
