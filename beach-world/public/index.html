@@ -200,6 +200,13 @@ body{background:#071d31;color:#f4f8fb;font-family:Inter,-apple-system,BlinkMacSy
 .restaurant-orders{display:grid;gap:8px}.restaurant-order{border:1px solid #e3d6c2;border-radius:10px;padding:9px;background:#fff}.restaurant-order-top{display:flex;justify-content:space-between;gap:8px;font-size:12px}.restaurant-order small{color:#758187}.restaurant-order-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.restaurant-order-actions button{font-size:11px;padding:7px 9px;border-radius:7px;background:#e7f0e9;color:#285e4a;font-weight:800}.restaurant-order-actions button.pay{background:#f2d38e;color:#604319}
 .restaurant-empty{font-size:12px;color:#7d8582;padding:10px;background:#f6f1e8;border-radius:9px}
 @media(max-width:700px){.restaurant{padding:11px}.restaurant-stats{grid-template-columns:repeat(2,1fr)}.restaurant-tables{grid-template-columns:repeat(2,minmax(0,1fr))}.restaurant-bottom{grid-template-columns:1fr}.restaurant-form{grid-template-columns:1fr 1fr}}
+</style><style>
+.guest-auto-note{display:flex;align-items:center;gap:12px;background:linear-gradient(110deg,#e2f2ed,#fff5df);border:1px solid #b9d9ca;padding:13px;border-radius:12px;margin:12px 0;color:#285747}
+.guest-request{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:#fff;border:1px solid #d8e5df;border-left:4px solid #d3a34e;border-radius:11px;padding:11px;margin:8px 0;color:#29444d}
+.guest-request b{font-size:13px}.guest-request small{display:block;color:#6b7f80;font-size:11px;margin-top:4px;line-height:1.5}
+.guest-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.guest-actions button{border:0;border-radius:8px;padding:8px 10px;font-weight:900;font-size:11px;background:#28745b;color:white}.guest-actions button.reject{background:#f1e5e1;color:#934a3e}
+.guest-section-title{font-size:13px;font-weight:900;color:#315565;margin:12px 0 6px}
+@media(max-width:600px){.guest-request{grid-template-columns:1fr}.guest-actions{justify-content:flex-start}}
 </style></head><body><div class="game">
 <header class="topbar"><div class="brand">🏝️ THẾ GIỚI<br>BIỂN XANH</div><div class="profile"><div class="avatar">🧑🏻‍💼</div><div><b id="playerName">bubu</b><small>Lv. <span id="level">15</span> · <span id="xp">72%</span></small></div></div><div class="resource"><span>🪙</span><b id="coins">12.450.000.000</b> <span>＋</span></div><div class="resource"><span>💎</span><b id="gems">850.000</b> <span>＋</span></div><div class="resource"><span>⚡</span><b id="energy">120/120</b></div><div class="topactions"><button class="topicon" onclick="showPanel('event')"><strong>🎁</strong>Sự kiện</button><button class="topicon" onclick="showPanel('rank')"><strong>🏆</strong>BXH</button><button class="topicon" onclick="showPanel('mail')"><strong>✉️</strong>Hộp thư</button><button class="topicon" onclick="showPanel('settings')"><strong>⚙️</strong>Cài đặt</button></div></header>
 <div class="layout"><aside class="side"><nav class="nav" id="nav"><button class="active" data-tab="overview">🏠 Tổng quan</button><button data-tab="resort">🌴 Khu du lịch</button><button data-tab="vehicles">🛥️ Phương tiện</button><button data-tab="fishing">🐟 Câu cá</button><button data-tab="explore">🧭 Khám phá</button><button data-tab="missions">📋 Nhiệm vụ</button><button data-tab="staff">👥 Nhân viên</button><button data-tab="shop">🛒 Cửa hàng</button><button data-tab="bank">🏦 Ngân hàng</button><button data-tab="rank">🏆 Bảng xếp hạng</button><button data-tab="guild">🚩 Bang hội</button><button data-tab="help">❔ Trợ giúp</button></nav></aside>
@@ -259,18 +266,11 @@ body{background:#071d31;color:#f4f8fb;font-family:Inter,-apple-system,BlinkMacSy
    <button onclick="hotelQuickCheckout()">🧳 Làm thủ tục trả phòng</button>
   </div>
  </div>
- <div class="booking-form">
-  <label>Tên khách<input id="bookingGuest" maxlength="32" placeholder="Ví dụ: Nguyễn Minh Anh"></label>
-  <label>Loại phòng<select id="bookingRoomType"><option value="standard">Standard · 1.200.000đ</option><option value="deluxe">Deluxe · 1.800.000đ</option><option value="suite">Suite · 2.800.000đ</option><option value="villa">Villa biển · 4.500.000đ</option></select></label>
-  <label>Ngày nhận phòng<input id="bookingIn" type="date"></label>
-  <label>Ngày trả phòng<input id="bookingOut" type="date"></label>
-  <label>Số khách<select id="bookingGuests"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
-  <label>Số phòng<select id="bookingRooms"><option>1</option><option>2</option><option>3</option></select></label>
-  <label>Ghi chú<input id="bookingNote" maxlength="80" placeholder="Yêu cầu đặc biệt (nếu có)"></label>
-  <label>&nbsp;<span style="font-weight:400;color:#6a858a">Đặt phòng sẽ lưu vào lịch riêng của game.</span></label>
-  <button onclick="createHotelBooking()">＋ XÁC NHẬN ĐẶT PHÒNG / LƯU LỊCH THUÊ</button>
+ <div class="guest-auto-note">
+  <div style="font-size:25px">🛎️</div><div><b>HỆ THỐNG ĐẶT PHÒNG TỰ ĐỘNG</b><p style="margin:4px 0;font-size:12px">Khách du lịch sẽ tự gửi tên, loại phòng, số người, ngày đến/ngày đi và yêu cầu riêng. Bạn chỉ cần duyệt hoặc từ chối từng thủ tục bên dưới.</p></div>
  </div>
  <div class="booking-list" id="lobbyBookingList"></div>
+ <div class="booking-list" id="guestApprovalQueue"></div>
 </section>
 
 <section class="restaurant" id="resortRestaurant">
@@ -390,54 +390,99 @@ setInterval(()=>{
  const r=state.resort;
  r.bookings=Array.isArray(r.bookings)?r.bookings:[];
  const types={standard:{name:'Standard',price:1200000},deluxe:{name:'Deluxe',price:1800000},suite:{name:'Suite',price:2800000},villa:{name:'Villa biển',price:4500000}};
+
  const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
  const plus=(date,n)=>{const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
  const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
- const dateIn=document.getElementById('bookingIn'),dateOut=document.getElementById('bookingOut');
- if(dateIn&&!dateIn.value)dateIn.value=today();if(dateOut&&!dateOut.value)dateOut.value=plus(today(),1);
- function overlapping(a,b){return r.bookings.filter(x=>x.status!=='cancelled'&&x.checkIn<b&&x.checkOut>a);}
+ const names=['Nguyễn Minh Anh','Trần Gia Bảo','Lê Hoàng Yến','Phạm Quốc Huy','Võ Ngọc Hà','Đặng Tuấn Kiệt','Bùi Khánh Linh','Đỗ Nhật Nam','Phan Thảo Vy','Hoàng Đức Anh','Ngô Mai Phương','Dương Hải Đăng','Trương Bảo Ngọc','Mai Thành Đạt'];
+ const guestNotes=['Ưu tiên phòng hướng biển','Gia đình có trẻ nhỏ','Muốn nhận phòng sớm nếu có thể','Kỷ niệm ngày cưới','Cần phòng yên tĩnh','Không có yêu cầu đặc biệt'];
+ const roomKeys=['standard','deluxe','suite','villa'];
+ const activeBooking=x=>!['cancelled','rejected','checked_out'].includes(x.status);
+ function overlapping(a,b){return r.bookings.filter(x=>activeBooking(x)&&x.checkIn<b&&x.checkOut>a);}
  function refreshLobby(){
-  const now=today(),active=r.bookings.filter(x=>x.status==='checked_in'),waiting=r.bookings.filter(x=>x.status==='booked'&&x.checkIn<=now&&x.checkOut>now);
+  const now=today(),active=r.bookings.filter(x=>x.status==='checked_in'),waiting=r.bookings.filter(x=>['checkin_pending','booked'].includes(x.status)&&x.checkIn<=now&&x.checkOut>now);
   const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
-  set('lobbyWaiting',waiting.length);set('lobbyStaying',active.length);set('lobbyBookings',r.bookings.filter(x=>x.status!=='cancelled'&&x.status!=='checked_out').length);
+  set('lobbyWaiting',waiting.length);set('lobbyStaying',active.length);set('lobbyBookings',r.bookings.filter(x=>activeBooking(x)).length);
   const list=document.getElementById('lobbyBookingList');
-  if(list){const items=r.bookings.filter(x=>x.status!=='cancelled').slice().sort((a,b)=>a.checkIn.localeCompare(b.checkIn)).slice(0,5);
-   list.innerHTML=items.length?items.map(x=>'<div class="booking-row"><div><b>👤 '+esc(x.guest)+'</b><small>'+esc(types[x.type]?.name||x.type)+' · '+x.guests+' khách</small></div><div><b>🛎️ '+esc(x.room||'Chưa xếp')+'</b><small>'+x.rooms+' phòng</small></div><div><b>'+x.checkIn+'</b><small>Trả: '+x.checkOut+'</small></div><div><b>'+esc(x.status==='booked'?'Đã đặt':x.status==='checked_in'?'Đang ở':'Đã trả')+'</b><small>'+money(x.total)+' đ</small></div></div>').join(''):'<div class="booking-row">Chưa có lịch khách thuê. Hãy tạo đặt phòng ở biểu mẫu phía trên.</div>';
+  const requests=r.bookings.filter(x=>['pending_approval','checkin_pending','checkout_pending'].includes(x.status)).slice().sort((a,b)=>a.checkIn.localeCompare(b.checkIn));
+  if(list){
+   const groups=[
+    ['📩 KHÁCH GỬI YÊU CẦU ĐẶT PHÒNG','pending_approval','Duyệt đặt phòng'],
+    ['🛎️ KHÁCH ĐÃ ĐẾN – CHỜ DUYỆT NHẬN PHÒNG','checkin_pending','Duyệt nhận phòng'],
+    ['🧳 KHÁCH ĐẾN HẠN – CHỜ DUYỆT TRẢ PHÒNG','checkout_pending','Duyệt trả phòng']
+   ];
+   list.innerHTML=groups.map(([title,status,action])=>{
+    const items=requests.filter(x=>x.status===status);
+    return '<div class="guest-section-title">'+title+' ('+items.length+')</div>'+(items.length?items.map(x=>{
+     const kind=types[x.type]?.name||x.type;
+     const actionFn=status==='pending_approval'?'approveGuestBooking':status==='checkin_pending'?'approveGuestCheckin':'approveGuestCheckout';
+     return '<div class="guest-request"><div><b>👤 '+esc(x.guest)+' · '+esc(kind)+'</b><small>📅 '+x.checkIn+' → '+x.checkOut+' · '+x.guests+' khách · '+x.rooms+' phòng<br>💰 Tổng tiền: '+money(x.total)+' đ · Cọc dự kiến: '+money(x.total*.15)+' đ<br>📝 '+esc(x.note||'Không có yêu cầu riêng')+'</small></div><div class="guest-actions"><button onclick="'+actionFn+'(\''+x.id+'\')">✓ '+action+'</button>'+(status==='pending_approval'?'<button class="reject" onclick="rejectGuestBooking(\''+x.id+'\')">Từ chối</button>':'')+'</div></div>';
+    }).join(''):'<div class="booking-row" style="font-size:12px">Không có yêu cầu đang chờ.</div>');
+   }).join('');
   }
+  const history=document.getElementById('lobbyBookingList');
+  const summary=document.getElementById('lobbyBookingHistory');
+  if(summary){const rows=r.bookings.filter(x=>['approved','checked_in','checked_out','rejected','booked'].includes(x.status)).slice(-8).reverse();summary.innerHTML=rows.map(x=>'<div class="booking-row"><b>'+esc(x.guest)+'</b> · '+esc(x.checkIn)+' → '+esc(x.checkOut)+' · '+esc(x.status)+'</div>').join('');}
  }
- window.createHotelBooking=function(){
-  const guest=document.getElementById('bookingGuest').value.trim(),type=document.getElementById('bookingRoomType').value,ci=dateIn.value,co=dateOut.value,guests=Number(document.getElementById('bookingGuests').value),rooms=Number(document.getElementById('bookingRooms').value),note=document.getElementById('bookingNote').value.trim();
-  if(!guest)return toast('Vui lòng nhập tên khách thuê.');if(!ci||!co||co<=ci)return toast('Ngày trả phòng phải sau ngày nhận phòng.');
-  if(ci<today())return toast('Không thể tạo đặt phòng trong quá khứ.');
-  if(overlapping(ci,co).reduce((n,x)=>n+x.rooms,0)+rooms>r.rooms)return toast('Không đủ phòng trống trong khoảng ngày này.');
-  const nights=Math.round((new Date(co+'T12:00:00')-new Date(ci+'T12:00:00'))/86400000),price=types[type].price,total=price*nights*rooms;
-  const booked={id:'BK'+Date.now().toString(36).toUpperCase(),guest,type,checkIn:ci,checkOut:co,guests,rooms,note,price,total,status:'booked',room:'Chờ xếp phòng'};
-  r.bookings.push(booked);state.coins+=Math.round(total*.15);r.totalRevenue+=Math.round(total*.15);save();refreshLobby();renderSchedule();
-  document.getElementById('bookingGuest').value='';document.getElementById('bookingNote').value='';
-  toast('Đã lưu lịch thuê '+nights+' đêm · cọc 15%: '+money(total*.15)+' đ');
+ function generateGuestRequest(){
+  const pending=r.bookings.filter(x=>x.status==='pending_approval').length;
+  if(pending>=3)return;
+  const type=roomKeys[Math.floor(Math.random()*roomKeys.length)],rooms=1,guests=1+Math.floor(Math.random()*4);
+  const ci=today(),nights=1+Math.floor(Math.random()*3),co=plus(ci,nights);
+  if(overlapping(ci,co).reduce((n,x)=>n+x.rooms,0)+rooms>r.rooms)return;
+  const price=types[type].price,total=price*nights*rooms;
+  const guest=names[Math.floor(Math.random()*names.length)];
+  const req={id:'REQ'+Date.now().toString(36).toUpperCase()+Math.floor(Math.random()*90+10),guest,type,checkIn:ci,checkOut:co,guests,rooms,note:guestNotes[Math.floor(Math.random()*guestNotes.length)],price,total,status:'pending_approval',room:'Chờ duyệt',source:'automatic_guest',createdAt:Date.now()};
+  r.bookings.push(req);if(r.bookings.length>250)r.bookings=r.bookings.slice(-250);
+  save();refreshLobby();toast('🔔 Khách '+guest+' vừa gửi yêu cầu đặt phòng. Chờ bạn duyệt.');
+ }
+ window.approveGuestBooking=function(id){
+  const x=r.bookings.find(b=>b.id===id&&b.status==='pending_approval');if(!x)return;
+  if(overlapping(x.checkIn,x.checkOut).filter(b=>b.id!==x.id).reduce((n,b)=>n+b.rooms,0)+x.rooms>r.rooms)return toast('Không đủ phòng trống trong ngày khách yêu cầu.');
+  const deposit=Math.round(x.total*.15);state.coins+=deposit;r.totalRevenue=(r.totalRevenue||0)+deposit;
+  x.depositPaid=deposit;x.status=x.checkIn<=today()?'checkin_pending':'approved';x.approvedAt=Date.now();
+  save();refreshLobby();renderSchedule();toast('Đã duyệt đặt phòng '+x.guest+'. Khách sẽ tự gửi yêu cầu nhận phòng khi đến ngày.');
  };
- window.hotelQuickCheckin=function(){
-  const now=today(),b=r.bookings.find(x=>x.status==='booked'&&x.checkIn<=now&&x.checkOut>now);
-  if(!b)return toast('Không có khách đến nhận phòng hôm nay.');
-  b.status='checked_in';b.room='Phòng '+String(101+r.bookings.indexOf(b)).padStart(3,'0');r.occupied=Math.min(r.rooms,r.occupied+b.rooms);save();refreshLobby();renderSchedule();toast('Đã nhận phòng cho '+b.guest+'.');
+ window.rejectGuestBooking=function(id){
+  const x=r.bookings.find(b=>b.id===id&&b.status==='pending_approval');if(!x)return;
+  x.status='rejected';x.rejectedAt=Date.now();save();refreshLobby();renderSchedule();toast('Đã từ chối yêu cầu của '+x.guest+'.');
  };
- window.hotelQuickCheckout=function(){
-  const b=r.bookings.find(x=>x.status==='checked_in'&&x.checkOut<=today());
-  if(!b)return toast('Chưa có khách đến hạn trả phòng.');
-  b.status='checked_out';r.occupied=Math.max(0,r.occupied-b.rooms);state.coins+=Math.round(b.total*.85);r.totalRevenue+=Math.round(b.total*.85);save();refreshLobby();renderSchedule();toast('Đã trả phòng. Thu phần còn lại '+money(b.total*.85)+' đ.');
+ window.approveGuestCheckin=function(id){
+  const x=r.bookings.find(b=>b.id===id&&b.status==='checkin_pending');if(!x)return;
+  x.status='checked_in';x.room=x.room&&x.room!=='Chờ duyệt'&&x.room!=='Chờ xếp phòng'?x.room:'Phòng '+String(101+r.bookings.indexOf(x)).padStart(3,'0');
+  r.occupied=Math.min(r.rooms,(r.occupied||0)+x.rooms);x.checkedInAt=Date.now();save();refreshLobby();renderSchedule();toast('Đã duyệt nhận phòng cho '+x.guest+'.');
  };
+ window.approveGuestCheckout=function(id){
+  const x=r.bookings.find(b=>b.id===id&&b.status==='checkout_pending');if(!x)return;
+  x.status='checked_out';r.occupied=Math.max(0,(r.occupied||0)-x.rooms);
+  const balance=Math.max(0,x.total-(x.depositPaid||0));state.coins+=balance;r.totalRevenue=(r.totalRevenue||0)+balance;
+  x.checkedOutAt=Date.now();save();refreshLobby();renderSchedule();toast('Đã duyệt trả phòng. Thu phần còn lại '+money(balance)+' đ.');
+ };
+ function syncGuestProcedures(){
+  const now=today();let changed=false;
+  r.bookings.forEach(x=>{
+   if(x.status==='approved'&&x.checkIn<=now){x.status='checkin_pending';changed=true;}
+   if(x.status==='checked_in'&&x.checkOut<=now){x.status='checkout_pending';changed=true;}
+  });
+  if(changed){save();refreshLobby();}
+ }
  function renderSchedule(){
+  syncGuestProcedures();
   const rows=r.bookings.slice().sort((a,b)=>a.checkIn.localeCompare(b.checkIn));
-  const body=rows.length?rows.map(b=>'<div class="rankrow"><b>👤 '+esc(b.guest)+' · '+esc(types[b.type]?.name||b.type)+' · '+b.rooms+' phòng</b><span>'+b.checkIn+' → '+b.checkOut+' · '+esc(b.status==='booked'?'Đã đặt':b.status==='checked_in'?'Đang lưu trú':b.status==='checked_out'?'Đã trả':'Đã hủy')+'</span></div>').join(''):'<p>Chưa có khách đặt phòng.</p>';
-  const future=rows.filter(b=>b.status==='booked').length,inside=rows.filter(b=>b.status==='checked_in').length;
-  document.getElementById('dialogContent').innerHTML='<h2>📅 LỊCH TRÌNH KHÁCH THUÊ</h2><p>Đã đặt: <b>'+future+'</b> · Đang lưu trú: <b>'+inside+'</b> · Tổng lịch: <b>'+rows.length+'</b></p>'+body+'<button class="gold" onclick="closeModal()">Đóng lịch</button>';
+  const labels={pending_approval:'Chờ duyệt đặt phòng',approved:'Đã duyệt · chờ ngày đến',checkin_pending:'Chờ duyệt nhận phòng',checked_in:'Đang lưu trú',checkout_pending:'Chờ duyệt trả phòng',checked_out:'Đã trả phòng',rejected:'Đã từ chối',cancelled:'Đã hủy',booked:'Đã đặt'};
+  const body=rows.length?rows.map(x=>'<div class="rankrow"><b>👤 '+esc(x.guest)+' · '+esc(types[x.type]?.name||x.type)+' · '+x.rooms+' phòng</b><span>'+x.checkIn+' → '+x.checkOut+' · '+esc(labels[x.status]||x.status)+'</span></div>').join(''):'<p>Chưa có khách đặt phòng.</p>';
+  const pending=rows.filter(x=>['pending_approval','checkin_pending','checkout_pending'].includes(x.status)).length;
+  const inside=rows.filter(x=>x.status==='checked_in').length;
+  document.getElementById('dialogContent').innerHTML='<h2>📅 LỊCH TRÌNH KHÁCH THUÊ</h2><p>Yêu cầu cần duyệt: <b>'+pending+'</b> · Đang lưu trú: <b>'+inside+'</b> · Tổng lịch: <b>'+rows.length+'</b></p>'+body+'<button class="gold" onclick="closeModal()">Đóng lịch</button>';
   document.getElementById('modal').classList.add('show');
  }
  window.renderSchedule=renderSchedule;
  const prevShow=showPanel;
  showPanel=function(tab){if(tab==='hotel_schedule'){renderSchedule();return;}return prevShow(tab);};
- refreshLobby();
-})();
+ syncGuestProcedures();refreshLobby();
+ if(!r.bookings.some(x=>x.status==='pending_approval'))generateGuestRequest();
+ setInterval(()=>{syncGuestProcedures();if(Math.random()<.42)generateGuestRequest();},45000);
+
 
 /* Ocean View restaurant: independent ledger inside this beach game's resort save */
 (function(){
